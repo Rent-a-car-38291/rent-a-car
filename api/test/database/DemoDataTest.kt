@@ -61,16 +61,37 @@ class DemoDataTest {
         val sanne = users.authenticate("sanne@rent-a-car.test", DEMO_PASSWORD)!!
         assertTrue(trips.stats(sanne.id)!!.tripCount >= 5)
 
-        // Ratings on several cars, a picture on every car.
+        // Ratings on several cars, and every seeded car has its photo.
         assertTrue(ratings.averages().size >= 5)
         for (car in cars.allCars()) {
             val image = images.forCar(car.id).single()
+            assertTrue(image.url.endsWith(".jpg"), "${car.brand} should have its photo, not the drawing")
             assertNotNull(ImageIO.read(images.file(image.url.substringAfterLast('/'))!!.toFile()), car.brand)
         }
 
         // Sanne has a reservation today and one tomorrow.
         val upcoming = reservations.list(sanne.id, ReservationFilter(ReservationStatus.RESERVED, 10, 0)).map { LocalDate.parse(it.date) }
         assertEquals(listOf(today, today.plusDays(1)), upcoming.sorted())
+    }
+
+    @Test
+    fun ACarWithoutAPhotoGetsADrawing() {
+        val car = cars.allCars().first()
+        assertNotNull(ImageIO.read(drawCar(car).inputStream()))
+    }
+
+    // A photo without its author and license in the credits must never land in the repository.
+    @Test
+    fun EverySeedPhotoIsCredited() {
+        seed()
+        val credits = javaClass.getResource("/seed-photos/CREDITS.md")!!.readText()
+        val plates = cars.allCars().map { it.licensePlate }
+        assertEquals(plates.size, credits.lines().count { it.startsWith("| `") }, "one credits row per photo")
+        for (plate in plates) {
+            assertNotNull(javaClass.getResource("/seed-photos/$plate.jpg"), plate)
+            val row = credits.lines().single { it.startsWith("| `$plate.jpg`") }
+            assertTrue(Regex("""\| \[.+]\(https://commons\.wikimedia\.org/.+\) \| .+ \| (CC|Public domain).* \|""").containsMatchIn(row), row)
+        }
     }
 
     @Test

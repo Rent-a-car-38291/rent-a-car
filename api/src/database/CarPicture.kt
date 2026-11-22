@@ -18,11 +18,11 @@ private const val HEIGHT = 500
 // The car colors in the seed data; anything else is drawn grey.
 private val PAINT = mapOf(
     "black" to Color(0x2B2B2B), "white" to Color(0xF2F2EE), "blue" to Color(0x2F5DA8), "grey" to Color(0x8A8D90),
-    "silver" to Color(0xC3C6C9), "red" to Color(0xC8372D), "green" to Color(0x3F7D4E), "yellow" to Color(0xE8C33A),
+    "silver" to Color(0xC3C6C9), "red" to Color(0xC8372D), "green" to Color(0x3F7D4E), "yellow" to Color(0xE8C33A), "orange" to Color(0xE0682B),
 )
 
 /**
- * A simple side view of [car] in its color, as a PNG: a picture for the demo data without image files of unclear origin.
+ * A simple side view of [car] in its color, as a PNG: the picture for a demo car that has no photo in resources/seed-photos.
  * Taller for an SUV, MPV or station wagon, lower for a cabrio or coupe.
  */
 fun drawCar(car: Car): ByteArray {

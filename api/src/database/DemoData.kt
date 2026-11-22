@@ -43,7 +43,8 @@ private val COMMENTS = listOf(
 
 /**
  * Fills a fresh database with data to try the app with: the demo accounts (password [DEMO_PASSWORD]), an organization with its own
- * cars, two private cars, a month of finished trips with ratings, a few reservations in the coming days, and a picture for every car.
+ * cars, two private cars, a month of finished trips with ratings, a few reservations in the coming days, and a photo for every car
+ * (a drawing for a car without one).
  * Dates are relative to [today], so the data never goes stale. Does nothing when the first demo account already exists, so it runs once.
  * Uses the repositories, so passwords, scores and points work exactly as for real users.
  */
@@ -70,11 +71,14 @@ fun seedDemoData(
     // Daan's Fiat is past its service, so My cars has something to warn about.
     cars.addCar(BEVCar(0, daan.id, "Kia EV6", "N-517-KD", 21800, CarStatus.Available, 45.0, Location(51.5866, 4.7760), 5, BodyStyle.SUV, 2023, 168, Transmission.Automatic, "Grey", 77.4, 16.5, 46000.0, 1150.0, 0.0, 420.0))
     cars.addCar(ICECar(0, daan.id, "Fiat 500", "S-208-FT", 64300, CarStatus.Available, 24.0, Location(51.5890, 4.7820), 3, BodyStyle.Hatchback, 2018, 51, Transmission.Manual, "White", FuelType.Petrol, 35.0, 4.9, 12500.0, 640.0, 360.0, 380.0, lastServiceKm = 48100))
-    cars.addCar(BEVCar(0, null, "Polestar 2", "P-301-AR", 15200, CarStatus.Available, 58.0, Location(51.5853, 4.7929), 5, BodyStyle.Sedan, 2024, 220, Transmission.Automatic, "Black", 78.0, 17.0, 52000.0, 1300.0, 0.0, 450.0, organizationId = avans.id))
-    cars.addCar(ICECar(0, null, "Skoda Octavia", "R-774-AV", 98400, CarStatus.Available, 36.0, Location(51.5857, 4.7932), 5, BodyStyle.Stationwagon, 2020, 110, Transmission.Automatic, "Silver", FuelType.Diesel, 45.0, 4.6, 28000.0, 820.0, 540.0, 610.0, organizationId = avans.id))
+    cars.addCar(BEVCar(0, null, "Polestar 2", "P-301-AR", 15200, CarStatus.Available, 58.0, Location(51.5853, 4.7929), 5, BodyStyle.Sedan, 2024, 220, Transmission.Automatic, "Grey", 78.0, 17.0, 52000.0, 1300.0, 0.0, 450.0, organizationId = avans.id))
+    cars.addCar(ICECar(0, null, "Skoda Octavia", "R-774-AV", 98400, CarStatus.Available, 36.0, Location(51.5857, 4.7932), 5, BodyStyle.Stationwagon, 2020, 110, Transmission.Automatic, "Red", FuelType.Diesel, 45.0, 4.6, 28000.0, 820.0, 540.0, 610.0, organizationId = avans.id))
 
     val fleet = cars.allCars()
-    for (car in fleet) images.add(car.id, ImageType.PNG, drawCar(car))
+    for (car in fleet) {
+        val photo = seedPhoto(car.licensePlate)
+        if (photo != null) images.add(car.id, ImageType.JPEG, photo) else images.add(car.id, ImageType.PNG, drawCar(car))
+    }
 
     // Fixed seed: the same demo data on every machine.
     val random = Random(42)
@@ -99,6 +103,10 @@ fun seedDemoData(
         reservations.reserve(rentable[index % rentable.size].id, renter.id, today.plusDays(inDays), daypart)
     }
 }
+
+/** The Wikimedia Commons photo of a seeded car (see resources/seed-photos/CREDITS.md), or null for a car without one. */
+private fun seedPhoto(licensePlate: String): ByteArray? =
+    object {}.javaClass.getResourceAsStream("/seed-photos/$licensePlate.jpg")?.use { it.readBytes() }
 
 /** A reservation on [date], started and ended in its daypart, scored like the app does, and rated three times out of four. */
 private fun finishedTrip(
