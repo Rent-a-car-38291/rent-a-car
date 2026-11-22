@@ -60,6 +60,10 @@ fun Application.configureAccounts(
         }
 
         authenticate {
+            get("/accounts/me") {
+                call.respond(call.principal<User>()!!.toResponse())
+            }
+
             post("/logout") {
                 // Only the token of this request: the user's other logins keep working.
                 call.bearerToken()?.let(tokens::revoke)
