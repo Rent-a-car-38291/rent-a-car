@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import com.avans.rentacar.theme.AcidTheme
 
 /**
  * Outlined text field with a small mono label above it.
+ * [trailing] sits at the end inside the outline, like a show/hide toggle.
  * When [error] is set the outline turns thick and red (pink in dark mode) and the message shows below with a "!".
  */
 @Composable
@@ -41,6 +43,7 @@ fun AcidTextField(
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = AcidTheme.colors
     val t = AcidTheme.type
@@ -70,8 +73,13 @@ fun AcidTextField(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (value.isEmpty()) Text(placeholder, style = t.body, color = c.muted)
-                    inner()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            if (value.isEmpty()) Text(placeholder, style = t.body, color = c.muted)
+                            inner()
+                        }
+                        trailing?.invoke()
+                    }
                 }
             },
         )

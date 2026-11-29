@@ -16,6 +16,10 @@ dependencies:
   - $libs.ktor.client.core
   - $libs.kotlinx.datetime
 
+test-dependencies:
+  - $libs.ktor.client.mock
+  - $libs.kotlinx.coroutines.test
+
 dependencies@android:
   - $compose.uiTooling
   - $libs.ktor.client.okhttp
