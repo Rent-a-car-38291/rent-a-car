@@ -298,7 +298,7 @@ private fun Empty(query: CarQuery, onClear: () -> Unit) {
  * so a phone can point at the computer that runs the API.
  */
 @Composable
-private fun ErrorBanner(error: ApiError, api: Api, onRetry: () -> Unit) {
+fun ErrorBanner(error: ApiError, api: Api, onRetry: () -> Unit) {
     val c = AcidTheme.colors
     // shortcut: the address only lives until the app closes; keep it on the device if people need it more often
     var address by remember { mutableStateOf(api.baseUrl) }
