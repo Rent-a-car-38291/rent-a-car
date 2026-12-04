@@ -3,6 +3,7 @@ package com.avans.rentacar.api
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
+import com.avans.rentacar.cars.CompareResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -36,6 +37,12 @@ class Api(var baseUrl: String = defaultServerUrl()) {
         val response = send { client.get("$baseUrl/cars") { query.params(offset, limit).forEach { (k, v) -> parameter(k, v) } } }
         val cars = decode { ApiJson.decodeFromString<List<Car>>(response.bodyAsText()) }
         return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
+    }
+
+    /** The cost and CO2 of [distanceKm] per car type (GET /cars/compare). */
+    suspend fun compare(distanceKm: Double): CompareResponse {
+        val response = send { client.get("$baseUrl/cars/compare") { parameter("distanceKm", distanceKm.toString()) } }
+        return decode { ApiJson.decodeFromString<CompareResponse>(response.bodyAsText()) }
     }
 
     private suspend fun send(request: suspend () -> HttpResponse): HttpResponse {

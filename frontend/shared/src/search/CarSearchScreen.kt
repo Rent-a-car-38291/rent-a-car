@@ -1,7 +1,6 @@
 package com.avans.rentacar.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,9 +48,8 @@ import com.avans.rentacar.cars.Sort
 import com.avans.rentacar.cars.Transmissions
 import com.avans.rentacar.cars.summary
 import com.avans.rentacar.components.AcidChip
-import com.avans.rentacar.components.AcidTextField
+import com.avans.rentacar.components.ErrorBanner
 import com.avans.rentacar.components.OutlineCard
-import com.avans.rentacar.components.PrimaryButton
 import com.avans.rentacar.components.SecondaryButton
 import com.avans.rentacar.theme.Acid
 import com.avans.rentacar.theme.AcidShapes
@@ -72,10 +69,10 @@ private val FilterColumnBreakpoint = 720.dp
 
 /**
  * Page 4, car search: everyone can use it. "Free on" a date and daypart, filters, sort, and more cars
- * while scrolling. [onBack] adds a back button (to Welcome for a visitor).
+ * while scrolling. [onCompare] opens page 8, [onBack] adds a back button (to Welcome for a visitor).
  */
 @Composable
-fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null) {
+fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onCompare: () -> Unit, onBack: (() -> Unit)? = null) {
     var query by remember { mutableStateOf(CarQuery()) }
     var cars by remember { mutableStateOf(emptyList<Car>()) }
     var total by remember { mutableIntStateOf(0) }
@@ -132,7 +129,7 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                full { Header(onBack) }
+                full { Header(onCompare, onBack) }
                 full { FreeOn(query, today) { query = it } }
                 full { CountLine(query, today, cars.size, total, loading, error != null, wide, filtersOpen) { filtersOpen = !filtersOpen } }
                 if (!wide && filtersOpen) full {
@@ -155,9 +152,10 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
 private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun Header(onBack: (() -> Unit)?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun Header(onCompare: () -> Unit, onBack: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("find a car", style = AcidTheme.type.headline, modifier = Modifier.weight(1f))
+        SecondaryButton("Compare car types", onCompare)
         if (onBack != null) SecondaryButton("Back", onBack)
     }
 }
@@ -290,28 +288,5 @@ private fun Empty(query: CarQuery, onClear: () -> Unit) {
     Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("No cars match these filters.", style = AcidTheme.type.body)
         if (query.filterCount > 0 || query.date != null) SecondaryButton("Clear filters", onClear)
-    }
-}
-
-/**
- * The server's message with "Try again". When the server didn't answer at all, also its address,
- * so a phone can point at the computer that runs the API.
- */
-@Composable
-private fun ErrorBanner(error: ApiError, api: Api, onRetry: () -> Unit) {
-    val c = AcidTheme.colors
-    // shortcut: the address only lives until the app closes; keep it on the device if people need it more often
-    var address by remember { mutableStateOf(api.baseUrl) }
-    Column(
-        Modifier.fillMaxWidth().border(2.dp, c.error, AcidShapes.card).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("! ${error.message}", style = AcidTheme.type.body, color = c.fg)
-        if (error.unreachable) AcidTextField(address, { address = it }, "server address", placeholder = "http://192.168.1.20:8080")
-        Spacer(Modifier.height(4.dp))
-        PrimaryButton("Try again", {
-            api.baseUrl = address.trim().trimEnd('/')
-            onRetry()
-        })
     }
 }

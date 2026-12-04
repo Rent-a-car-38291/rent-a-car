@@ -12,6 +12,7 @@ import com.avans.rentacar.api.ApiError
 import com.avans.rentacar.api.Page
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
+import com.avans.rentacar.compare.CompareScreen
 import com.avans.rentacar.search.CarSearchScreen
 import com.avans.rentacar.components.AppShell
 import com.avans.rentacar.components.Destination
@@ -36,6 +37,7 @@ sealed interface Screen {
     data object Intro : Screen
     data object Welcome : Screen
     data object CarSearch : Screen
+    data object Compare : Screen
     data object CreateAccount : Screen
     data object LogIn : Screen
     data class CarDetail(val id: Int) : Screen
@@ -74,7 +76,8 @@ fun App() {
                 onLogIn = { screen = Screen.LogIn },
             )
         }
-        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome) }
+        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onCompare = { screen = Screen.Compare }, onBack = toWelcome) }
+        Screen.Compare -> AcidTheme(mode) { CompareScreen(api, onBack = { screen = Screen.CarSearch }) }
         Screen.CreateAccount -> AcidTheme(mode) { PlaceholderScreen("create account", "Signing up comes here.", toWelcome) }
         Screen.LogIn -> AcidTheme(mode) { PlaceholderScreen("log in", "Logging in comes here.", toWelcome) }
         is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
@@ -83,7 +86,7 @@ fun App() {
 
 /** Car search as a visitor. Until they are built, the other tabs show the component gallery. */
 @Composable
-private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?) {
+private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onCompare: () -> Unit, onBack: (() -> Unit)?) {
     var tab by remember { mutableStateOf("find") }
     AppShell(
         destinations = Destinations,
@@ -91,7 +94,7 @@ private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Un
         onSelect = { tab = it },
         sidebarFooter = { StatTile("bonus points", "1,240") },
     ) {
-        if (tab == "find") CarSearchScreen(api, onCar, onBack)
+        if (tab == "find") CarSearchScreen(api, onCar, onCompare, onBack)
         else ComponentGallery(mode, onModeChange)
     }
 }
