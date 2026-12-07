@@ -5,7 +5,7 @@ import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -64,7 +64,12 @@ class Api(
     private val store: TokenStore = MemoryTokenStore(),
     engine: HttpClientEngine? = null, // a mock in tests
 ) {
-    private val client = (if (engine == null) HttpClient() else HttpClient(engine)).config { defaultRequest { token?.let { bearerAuth(it) } } }
+    private val client = (if (engine == null) HttpClient() else HttpClient(engine)).config {
+        install(createClientPlugin("LoginToken") {
+            // Only to this API: never to another server, like the map tiles.
+            onRequest { request, _ -> if (isApi(request.url.buildString())) token?.let { request.bearerAuth(it) } }
+        })
+    }
     var token: String? = store.load()
         private set
     var onSessionExpired: () -> Unit = {}
@@ -104,6 +109,9 @@ class Api(
         return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
     }
 
+    // The slash stops "http://api" from also matching "http://api.example.com".
+    private fun isApi(url: String) = url.startsWith(baseUrl.trimEnd('/') + "/")
+
     private inline fun <reified T> HttpRequestBuilder.json(body: T) {
         contentType(ContentType.Application.Json)
         setBody(ApiJson.encodeToString(body))
@@ -121,7 +129,7 @@ class Api(
         }
         if (!response.status.isSuccess()) {
             // Only a refused token means the login expired; a 401 without one is a wrong password.
-            if (response.status == HttpStatusCode.Unauthorized && sentToken != null) {
+            if (response.status == HttpStatusCode.Unauthorized && sentToken != null && isApi(response.call.request.url.toString())) {
                 store.save(null)
                 token = null
                 onSessionExpired()
