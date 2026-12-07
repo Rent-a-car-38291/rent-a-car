@@ -67,7 +67,7 @@ Every demo account has the password `drive-calmly`:
 | `noor@rent-a-car.test` | Admin of the organization Avans Rentals, which has a Polestar 2 and a Skoda Octavia |
 | `milan@rent-a-car.test`, `lotte@rent-a-car.test` | Renters with trips and reservations in the coming days |
 
-Next to that: a month of finished trips with scores and bonus points (so the leaderboard and the stats are filled), ratings on most cars, and a photo of every car from Wikimedia Commons (credited in `api/resources/seed-photos/CREDITS.md`; a car without a photo gets a drawing in its color). The dates are relative to the day the database is seeded. To start over, remove the database volume: `docker compose down -v`, then `docker compose up -d`.
+Next to that: a month of finished trips with scores and bonus points (so the leaderboard and the stats are filled), ratings on most cars, and a photo of every car that has none yet from Wikimedia Commons (credited in `api/resources/seed-photos/CREDITS.md`; a car without a photo gets a drawing in its color). The dates are relative to the day the database is seeded. To start over, remove the database volume: `docker compose down -v`, then `docker compose up -d`.
 
 ### Tests
 

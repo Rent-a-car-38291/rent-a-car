@@ -75,7 +75,8 @@ fun seedDemoData(
     cars.addCar(ICECar(0, null, "Skoda Octavia", "R-774-AV", 98400, CarStatus.Available, 36.0, Location(51.5857, 4.7932), 5, BodyStyle.Stationwagon, 2020, 110, Transmission.Automatic, "Red", FuelType.Diesel, 45.0, 4.6, 28000.0, 820.0, 540.0, 610.0, organizationId = avans.id))
 
     val fleet = cars.allCars()
-    for (car in fleet) {
+    // Cars that already have photos (added by people before the seed ran) keep them as they are.
+    for (car in fleet.filter { images.forCar(it.id).isEmpty() }) {
         val photo = seedPhoto(car.licensePlate)
         if (photo != null) images.add(car.id, ImageType.JPEG, photo) else images.add(car.id, ImageType.PNG, drawCar(car))
     }
