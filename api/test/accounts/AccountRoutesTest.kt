@@ -5,6 +5,7 @@ import com.example.database.useTestDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -487,5 +488,30 @@ class AccountRoutesTest {
         assertEquals(HttpStatusCode.BadRequest, client.changePassword("$id", passwords(current = max, new = tooLong), token).status)
         assertEquals(HttpStatusCode.Forbidden, client.changePassword("$id", passwords(current = tooLong, new = "evenmoresecret"), token).status)
         assertEquals(HttpStatusCode.NoContent, client.changePassword("$id", passwords(current = max, new = max), token).status)
+    }
+
+    @Test
+    fun MeReturnsTheAccountOfTheToken() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val (id, token) = client.signUp()
+        client.signUp("piet@example.com")
+
+        val response = client.get("/accounts/me") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.json()
+        assertEquals(id, body["id"]!!.jsonPrimitive.int)
+        assertEquals("jan@example.com", body["email"]!!.jsonPrimitive.content)
+        assertFalse(response.bodyAsText().contains("password"))
+    }
+
+    @Test
+    fun MeWithoutValidTokenReturnsUnauthorized() = testApplication {
+        useTestDatabase()
+        application { module() }
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/accounts/me").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/accounts/me") { bearerAuth("not-a-token") }.status)
     }
 }

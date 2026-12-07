@@ -17,6 +17,7 @@ class SwaggerTest {
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/cars:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/organizations/{id}/members/{userId}:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/accounts/{id}:"))
+        assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/accounts/me:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/cars/{id}:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/invites/{code}/accept:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/organizations:"))
