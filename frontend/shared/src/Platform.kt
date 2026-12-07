@@ -12,5 +12,8 @@ expect fun getPlatform(): Platform
 @Composable
 expect fun prefersReducedMotion(): Boolean
 
-/** Where the API runs by default on this platform. */
+/** Where the API runs by default on this platform: the local API on an emulator or simulator, Azure on a real phone. */
 expect fun defaultServerUrl(): String
+
+/** The API deployed on Azure, see docs/deployment.md. */
+const val AZURE_API_URL = "https://rentacar-api-3691a5.azurewebsites.net"
