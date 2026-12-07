@@ -12,7 +12,6 @@ import com.example.reservations.ReservationRepository
 import com.example.reservations.ReservationStatus
 import com.example.trips.TripRepository
 import io.ktor.server.config.*
-import java.nio.file.Files
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.imageio.ImageIO
@@ -27,7 +26,8 @@ class DemoDataTest {
     private val reservations = ReservationRepository(dataSource)
     private val trips = TripRepository(dataSource)
     private val ratings = RatingRepository(dataSource)
-    private val images = ImageRepository(dataSource, Files.createTempDirectory("demo-images").also { it.toFile().deleteOnExit() })
+    // One folder for every test: they share the database, so the photo files must outlive the test that seeded them.
+    private val images = ImageRepository(dataSource, TestDatabase.imagesDirectory)
     private val today = LocalDate.of(2026, 11, 21)
     private val zone = ZoneId.of("Europe/Amsterdam")
 
@@ -95,7 +95,7 @@ class DemoDataTest {
     }
 
     @Test
-    fun TheSeedIsOnByDefaultInTheServerConfig() {
-        assertEquals("true", ConfigLoader.load("application.yaml").property("seed.demoData").getString())
+    fun TheSeedIsOffByDefaultInTheServerConfig() {
+        assertEquals("false", ConfigLoader.load("application.yaml").property("seed.demoData").getString())
     }
 }

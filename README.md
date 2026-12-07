@@ -56,7 +56,7 @@ curl http://localhost:8080/cars
 
 ### Demo data
 
-In development mode the server adds data to try the app with on start, so no screen starts empty. It adds it when the demo accounts are not there yet (a fresh database, or one from before the demo data) and leaves everything already in the database alone. Once they exist it adds nothing, so restarting never makes duplicates. Outside development mode, or with `SEED_DEMO_DATA=false`, only the 13 cars of the sample fleet are added.
+Start the server with `SEED_DEMO_DATA=true ./kotlin run -m api` and in development mode it adds data to try the app with, so no screen starts empty. It adds it when the demo accounts are not there yet (a fresh database, or one from before the demo data) and leaves everything already in the database alone. Once they exist it adds nothing, so restarting never makes duplicates. Without it, or outside development mode, only the 13 cars of the sample fleet are added.
 
 Every demo account has the password `drive-calmly`:
 
@@ -92,7 +92,8 @@ The defaults match `docker-compose.yml` and need no setup for local development.
 | `DATABASE_PASSWORD` | `rentacar` | Database password |
 | `IMAGES_DIRECTORY` | `uploads` | Directory where the car photos are stored |
 | `KTOR_DEVELOPMENT` | `true` | Development mode, which serves Swagger UI at `/swagger`; set `false` outside local development |
-| `SEED_DEMO_DATA` | `true` | In development mode, add the [demo data](#demo-data) on start when it is not there yet; `false` keeps only the sample fleet |
+| `SEED_DEMO_DATA` | `false` | With `true`, in development mode, add the [demo data](#demo-data) on start when it is not there yet |
+| `CORS_ORIGINS` | (none) | Comma-separated origins of the web portal that may call the API from the browser, such as `https://portal.example.com`; development mode also allows any `localhost` port |
 | `RENT_A_CAR_URL` | `http://localhost:8080` | Server the console client talks to (or pass the url as its first argument) |
 
 ## Console client
