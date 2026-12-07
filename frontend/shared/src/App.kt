@@ -5,11 +5,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import com.avans.rentacar.account.LogInScreen
+import com.avans.rentacar.account.RegisterScreen
 import com.avans.rentacar.api.Api
 import com.avans.rentacar.api.ApiError
 import com.avans.rentacar.api.Page
+import com.avans.rentacar.api.rememberTokenStore
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
 import com.avans.rentacar.search.CarSearchScreen
@@ -21,6 +25,9 @@ import com.avans.rentacar.start.IntroScreen
 import com.avans.rentacar.start.WelcomeScreen
 import com.avans.rentacar.theme.AcidTheme
 import com.avans.rentacar.theme.ThemeMode
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.reload.DevelopmentEntryPoint
 
 private val Destinations = listOf(
@@ -52,7 +59,17 @@ fun App() {
     var mode by remember { mutableStateOf(ThemeMode.System) }
     var screen by remember { mutableStateOf<Screen>(Screen.Intro) }
     val toWelcome = { screen = Screen.Welcome }
-    val api = remember { Api() }
+    val tokens = rememberTokenStore()
+    val api = remember { Api(store = tokens) }
+    val scope = rememberCoroutineScope()
+    var loginNotice by remember { mutableStateOf<String?>(null) }
+    api.onSessionExpired = {
+        loginNotice = "Your session expired. Log in again."
+        screen = Screen.LogIn
+    }
+    // Checked while the intro plays; the intro waits at most 2 seconds more for a slow server.
+    val loginCheck = remember { scope.async { api.checkLogin() } }
+    val loggedIn = { loginNotice = null; screen = Screen.CarSearch }
     // Welcome's cars and count; it shows without them when the server can't be reached.
     var welcomeCars by remember { mutableStateOf<Page<Car>?>(null) }
     LaunchedEffect(api) {
@@ -61,8 +78,12 @@ fun App() {
 
     when (val s = screen) {
         Screen.Intro -> AcidTheme(mode) {
-            // shortcut: no stored login yet, always goes to Welcome; check the token once login storage exists
-            IntroScreen(onFinish = { screen = afterIntro(loggedIn = false) })
+            IntroScreen(onFinish = {
+                scope.launch {
+                    val ok = withTimeoutOrNull(2000) { loginCheck.await() } ?: (api.token != null)
+                    if (screen == Screen.Intro) screen = afterIntro(ok)
+                }
+            })
         }
         Screen.Welcome -> AcidTheme(mode) {
             WelcomeScreen(
@@ -74,9 +95,9 @@ fun App() {
                 onLogIn = { screen = Screen.LogIn },
             )
         }
-        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome) }
-        Screen.CreateAccount -> AcidTheme(mode) { PlaceholderScreen("create account", "Signing up comes here.", toWelcome) }
-        Screen.LogIn -> AcidTheme(mode) { PlaceholderScreen("log in", "Logging in comes here.", toWelcome) }
+        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }) }
+        Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
+        Screen.LogIn -> AcidTheme(mode) { LogInScreen(api, loginNotice, loggedIn, onCreateAccount = { screen = Screen.CreateAccount }, onBack = toWelcome) }
         is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
     }
 }
