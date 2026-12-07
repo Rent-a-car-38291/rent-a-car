@@ -96,6 +96,8 @@ The defaults match `docker-compose.yml` and need no setup for local development.
 | `CORS_ORIGINS` | (none) | Comma-separated origins of the web portal that may call the API from the browser, such as `https://portal.example.com`; development mode also allows any `localhost` port |
 | `RENT_A_CAR_URL` | `http://localhost:8080` | Server the console client talks to (or pass the url as its first argument) |
 
+Merges into `main` deploy to Azure. See [docs/deployment.md](docs/deployment.md) for the setup and the production values.
+
 ## Console client
 
 `cli/` is a small client that talks to the running server over HTTP, so the whole application can be demoed without a frontend. It is a separate Amper module next to the server (the server is the root module, `project.yaml` adds the client): that keeps the client's code out of the server, needs no new dependency (it uses the JDK's HTTP client and kotlinx.serialization, which the project already has), and lets `./kotlin test` and `./kotlin build` cover both. The cost is that `./kotlin run` now needs `-m <module>`.
@@ -200,7 +202,7 @@ Every endpoint, taken from [`documentation.yaml`](api/resources/openapi/document
 | `GET`    | `/cars/{id}/ratings`                   | The ratings of a car                                    | no    | `200`   | `400`, `404`                             |
 | `GET`    | `/cars/{id}/availability`              | Free dayparts of a car on a date                        | no    | `200`   | `400`, `404`                             |
 | `PUT`    | `/cars/{id}/service`                   | Mark a car as serviced                                  | yes   | `204`   | `400`, `401`, `403`, `404`               |
-| `GET`    | `/cars/{id}`                           | Get a car                                               | yes   | `200`   | `400`, `401`, `404`                      |
+| `GET`    | `/cars/{id}`                           | Get a car                                               | no    | `200`   | `400`, `404`                             |
 | `PUT`    | `/cars/{id}`                           | Update your own car, or an organization car as a member | yes   | `200`   | `400`, `401`, `403`, `404`, `409`        |
 | `DELETE` | `/cars/{id}`                           | Delete your own car, or an organization car as an admin | yes   | `204`   | `400`, `401`, `403`, `404`               |
 | `POST`   | `/accounts`                            | Register an account                                     | no    | `201`   | `400`, `409`                             |
