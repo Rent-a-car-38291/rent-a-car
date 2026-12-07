@@ -186,7 +186,7 @@ Every endpoint, taken from [`documentation.yaml`](api/resources/openapi/document
 | `GET`    | `/cars/{id}/ratings`                   | The ratings of a car                                    | no    | `200`   | `400`, `404`                             |
 | `GET`    | `/cars/{id}/availability`              | Free dayparts of a car on a date                        | no    | `200`   | `400`, `404`                             |
 | `PUT`    | `/cars/{id}/service`                   | Mark a car as serviced                                  | yes   | `204`   | `400`, `401`, `403`, `404`               |
-| `GET`    | `/cars/{id}`                           | Get a car                                               | yes   | `200`   | `400`, `401`, `404`                      |
+| `GET`    | `/cars/{id}`                           | Get a car                                               | no    | `200`   | `400`, `404`                             |
 | `PUT`    | `/cars/{id}`                           | Update your own car, or an organization car as a member | yes   | `200`   | `400`, `401`, `403`, `404`, `409`        |
 | `DELETE` | `/cars/{id}`                           | Delete your own car, or an organization car as an admin | yes   | `204`   | `400`, `401`, `403`, `404`               |
 | `POST`   | `/accounts`                            | Register an account                                     | no    | `201`   | `400`, `409`                             |

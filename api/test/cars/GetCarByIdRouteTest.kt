@@ -122,15 +122,16 @@ class GetCarByIdRouteTest {
         assertEquals("Car with ID 999 not found", Json.parseToJsonElement(response.bodyAsText()).jsonObject["message"]!!.jsonPrimitive.content)
     }
 
+    // Everyone may see a car, like its cost per km and quote: no token needed.
     @Test
-    fun GetCarByIdReturns401UnauthorizedWithoutAuthentication() = testApplication {
+    fun GetCarByIdWorksWithoutAuthentication() = testApplication {
         val repository = InMemoryCarRepository()
         setupApp(repository)
+        repository.cars.add(BEVCar(1, 1, "Test Brand", "TEST-001", 0, CarStatus.Available, 50.0, Location(52.0, 4.0), 4, BodyStyle.Sedan, 2024, 100, Transmission.Automatic, "White", 60.0, 15.0))
 
-        val response = client.get("/cars/1") {
-            // No bearerAuth provided
-        }
+        val response = client.get("/cars/1")
 
-        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(1, Json.parseToJsonElement(response.bodyAsText()).jsonObject["id"]!!.jsonPrimitive.int)
     }
 }
