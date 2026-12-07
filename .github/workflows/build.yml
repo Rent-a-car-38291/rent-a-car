@@ -5,13 +5,20 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same PR, or a newer merge into main, cancels the run still in progress.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  IMAGE: ghcr.io/rent-a-car-38291/rent-a-car-api
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     defaults:
       run:
         working-directory: api
@@ -29,6 +36,29 @@ jobs:
 
       - name: Build
         run: ./kotlin build
+
+      # Everything below runs only for a merge into main.
+      - name: Package
+        if: github.event_name == 'push'
+        run: ./kotlin package -m api -f executable-jar
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Build and push image
+        if: github.event_name == 'push'
+        run: |
+          docker build -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+          docker push --all-tags $IMAGE
+
+      - name: Deploy to Azure
+        if: github.event_name == 'push'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          images: ${{ env.IMAGE }}:${{ github.sha }}
 
   frontend:
     runs-on: ubuntu-latest

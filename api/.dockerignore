@@ -1,0 +1,3 @@
+# The image only needs the packaged jar, so keep uploads and build caches out of the context.
+*
+!build/tasks/_api_executableJarJvm/api-jvm-executable.jar
