@@ -97,6 +97,38 @@ fun Application.configureCars(
             if (car == null) call.respond(HttpStatusCode.NotFound) else call.respond(car.quote(distanceKm, EnergyPrices.STANDARD))
         }
 
+        // Public: everyone may see a car, like its cost per km, quote and ratings.
+        get("/cars/{id}") {
+            val id = call.parameters["id"]
+
+            if (id == null) {
+                call.respondError(HttpStatusCode.BadRequest, "ID is missing")
+                return@get
+            }
+
+            // Check if ID is numeric value
+            val carId = id.toIntOrNull()
+            if (carId == null) {
+                call.respondError(HttpStatusCode.BadRequest, "ID must be of numeric value")
+                return@get
+            }
+
+            // Get car from database
+            val car = repository.findCar(carId)
+            if (car == null) {
+                call.respondError(HttpStatusCode.NotFound, "Car with ID $id not found")
+                return@get
+            }
+
+            // Return JSON response, with serviceDue and, when those are set up, the photo urls and the average rating.
+            val extra = buildMap<String, JsonElement> {
+                put("serviceDue", JsonPrimitive(car.serviceDue))
+                images?.let { put("images", JsonArray(it.forCar(carId).map { image -> JsonPrimitive(image.url) })) }
+                ratings?.let { put("averageRating", JsonPrimitive(it.averages(carId)[carId])) }
+            }
+            call.respond(car.toJson(extra))
+        }
+
         authenticate {
             post("/cars") {
                 val user = call.principal<User>()!!
@@ -176,37 +208,6 @@ fun Application.configureCars(
                         }
                     }
                 }
-            }
-
-            get("/cars/{id}") {
-                val id = call.parameters["id"]
-
-                if (id == null) {
-                    call.respondError(HttpStatusCode.BadRequest, "ID is missing")
-                    return@get
-                }
-
-                // Check if ID is numeric value
-                val carId = id.toIntOrNull()
-                if (carId == null) {
-                    call.respondError(HttpStatusCode.BadRequest, "ID must be of numeric value")
-                    return@get
-                }
-
-                // Get car from database
-                val car = repository.findCar(carId)
-                if (car == null) {
-                    call.respondError(HttpStatusCode.NotFound, "Car with ID $id not found")
-                    return@get
-                }
-
-                // Return JSON response, with serviceDue and, when those are set up, the photo urls and the average rating.
-                val extra = buildMap<String, JsonElement> {
-                    put("serviceDue", JsonPrimitive(car.serviceDue))
-                    images?.let { put("images", JsonArray(it.forCar(carId).map { image -> JsonPrimitive(image.url) })) }
-                    ratings?.let { put("averageRating", JsonPrimitive(it.averages(carId)[carId])) }
-                }
-                call.respond(car.toJson(extra))
             }
 
             delete("/cars/{id}") {
