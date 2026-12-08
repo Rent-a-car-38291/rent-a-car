@@ -11,6 +11,9 @@ cors:
     origins: "$CORS_ORIGINS:"
 images:
     directory: "$IMAGES_DIRECTORY:uploads"
+web:
+    # Directory with the web portal's build, served at /. Empty: the API serves no portal (local development).
+    directory: "$WEB_DIRECTORY:"
 database:
     url: "$DATABASE_URL:jdbc:postgresql://localhost:5432/rentacar"
     user: "$DATABASE_USER:rentacar"

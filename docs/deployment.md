@@ -1,14 +1,14 @@
 # Deploying to Azure
 
-Every merge into `main` builds the API, pushes it as a Docker image to GitHub Container Registry and deploys it to an Azure Web App. Pull requests only build and test. A newer push to the same branch cancels the run that is still going (see `concurrency` in [.github/workflows/build.yml](../.github/workflows/build.yml)).
+Every merge into `main` builds the API and the web portal, pushes them as one Docker image to GitHub Container Registry and deploys it to an Azure Web App. The API serves the portal at its own address, https://rentacar-api-3691a5.azurewebsites.net/, so the portal needs no CORS setting. Pull requests only build and test. A newer push to the same branch cancels the run that is still going (see `concurrency` in [.github/workflows/build.yml](../.github/workflows/build.yml)).
 
 ```
-merge into main ─► GitHub Actions: test, build, package jar
+merge into main ─► GitHub Actions: test, build, package jar and web portal (release)
                      └─► docker push ghcr.io/rent-a-car-38291/rent-a-car-api:<commit>
                            └─► Azure Web App (Linux, container) ─► Azure Database for PostgreSQL
 ```
 
-Local development does not change: `docker compose up -d` and `./kotlin run -m api` in `api/`. The app picks its API by itself (`defaultServerUrl()` in [frontend/shared/src/Platform.kt](../frontend/shared/src/Platform.kt) and its platform versions). The Android emulator and the iOS simulator use your local API. A real phone uses Azure. The web portal still uses the API on the machine that serves it.
+Local development does not change: `docker compose up -d` and `./kotlin run -m api` in `api/`. The app picks its API by itself (`defaultServerUrl()` in [frontend/shared/src/Platform.kt](../frontend/shared/src/Platform.kt) and its platform versions). The Android emulator and the iOS simulator use your local API. A real phone uses Azure. The web portal on https uses the address it was loaded from (the API on Azure), and on plain http the API on port 8080 of the machine that serves it.
 
 ## What runs where now
 
