@@ -6,6 +6,7 @@ import com.avans.rentacar.cars.CarDetails
 import com.avans.rentacar.cars.CarRatings
 import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
+import com.avans.rentacar.cars.Daypart
 import com.avans.rentacar.cars.Quote
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.UserAgent
@@ -26,6 +27,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -53,6 +55,12 @@ private class Credentials(val email: String, val password: String)
 
 @Serializable
 private class TokenBody(val token: String)
+
+@Serializable
+private class Availability(val freeDayparts: List<String>)
+
+@Serializable
+private class ReserveBody(val date: String, val daypart: String)
 
 /** One page of a list and how many there are in total (the API's X-Total-Count). */
 data class Page<T>(val items: List<T>, val total: Int)
@@ -137,6 +145,17 @@ class Api(
     suspend fun ratings(id: Int): CarRatings = getJson("$baseUrl/cars/$id/ratings")
 
     suspend fun quote(id: Int, distanceKm: Double): Quote = getJson("$baseUrl/cars/$id/quote?distanceKm=$distanceKm")
+
+    /** `GET /cars/{id}/availability`: the dayparts of the date that are still free (none while in Maintenance). */
+    suspend fun freeDayparts(id: Int, date: LocalDate): List<Daypart> {
+        val names = getJson<Availability>("$baseUrl/cars/$id/availability?date=$date").freeDayparts
+        return names.mapNotNull { name -> Daypart.entries.find { it.name == name } }
+    }
+
+    /** `POST /cars/{id}/reservations`: 409 when someone else took the slot meanwhile. */
+    suspend fun reserve(id: Int, date: LocalDate, daypart: Daypart) {
+        send { client.post("$baseUrl/cars/$id/reservations") { json(ReserveBody(date.toString(), daypart.name)) } }
+    }
 
     /**
      * A PNG or JPEG as a bitmap: the API's "/images/…" paths or a full url. Ktor fetches the bytes and

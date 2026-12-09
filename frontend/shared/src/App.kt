@@ -18,6 +18,7 @@ import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
 import com.avans.rentacar.cars.MyCarsScreen
 import com.avans.rentacar.detail.CarDetailScreen
+import com.avans.rentacar.reserve.ReserveScreen
 import com.avans.rentacar.search.CarSearchScreen
 import com.avans.rentacar.components.AppShell
 import com.avans.rentacar.components.Destination
@@ -110,7 +111,7 @@ fun App() {
             // shortcut: there is no "Manage" yet; pass it once the owner's pages exist
             CarDetailScreen(api, s.id, onBack = { screen = s.back }, onReserve = { screen = if (api.token != null) Screen.Reserve(s) else Screen.LogIn })
         }
-        is Screen.Reserve -> AcidTheme(mode) { PlaceholderScreen("reserve", "Reserving car ${s.car.id} comes here.", { screen = s.car }) }
+        is Screen.Reserve -> AcidTheme(mode) { ReserveScreen(api, s.car.id, onBack = { screen = s.car }) }
     }
 }
 
