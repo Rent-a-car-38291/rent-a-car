@@ -16,6 +16,7 @@ import com.avans.rentacar.api.Page
 import com.avans.rentacar.api.rememberTokenStore
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
+import com.avans.rentacar.cars.MyCarsScreen
 import com.avans.rentacar.search.CarSearchScreen
 import com.avans.rentacar.components.AppShell
 import com.avans.rentacar.components.Destination
@@ -45,6 +46,7 @@ sealed interface Screen {
     data object CarSearch : Screen
     data object CreateAccount : Screen
     data object LogIn : Screen
+    data object MyCars : Screen
     data class CarDetail(val id: Int) : Screen
 }
 
@@ -95,7 +97,10 @@ fun App() {
                 onLogIn = { screen = Screen.LogIn },
             )
         }
-        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }) }
+        Screen.CarSearch -> AcidTheme(mode) {
+            CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }, onMyCars = { screen = if (api.token == null) Screen.LogIn else Screen.MyCars })
+        }
+        Screen.MyCars -> AcidTheme(mode) { MyCars(api, onFind = { screen = Screen.CarSearch }) }
         Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
         Screen.LogIn -> AcidTheme(mode) { LogInScreen(api, loginNotice, loggedIn, onCreateAccount = { screen = Screen.CreateAccount }, onBack = toWelcome) }
         is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
@@ -104,15 +109,27 @@ fun App() {
 
 /** Car search as a visitor. Until they are built, the other tabs show the component gallery. */
 @Composable
-private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?) {
+private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?, onMyCars: () -> Unit) {
     var tab by remember { mutableStateOf("find") }
     AppShell(
         destinations = Destinations,
         selected = tab,
-        onSelect = { tab = it },
+        onSelect = { if (it == "cars") onMyCars() else tab = it },
         sidebarFooter = { StatTile("bonus points", "1,240") },
     ) {
         if (tab == "find") CarSearchScreen(api, onCar, onBack)
         else ComponentGallery(mode, onModeChange)
+    }
+}
+
+/** My cars: the tab is shown with its own page; the other tabs are still to come, so they go back to Find. */
+@Composable
+private fun MyCars(api: Api, onFind: () -> Unit) {
+    AppShell(
+        destinations = Destinations,
+        selected = "cars",
+        onSelect = { if (it != "cars") onFind() },
+    ) {
+        MyCarsScreen(api)
     }
 }

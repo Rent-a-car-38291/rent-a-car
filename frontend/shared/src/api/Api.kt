@@ -109,6 +109,13 @@ class Api(
         return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
     }
 
+    /** `GET /accounts/me/cars`: the private cars of the logged-in user, one page at a time. */
+    suspend fun myCars(offset: Int = 0, limit: Int = PageSize): Page<Car> {
+        val response = send { client.get("$baseUrl/accounts/me/cars") { parameter("offset", offset); parameter("limit", limit) } }
+        val cars = decode { ApiJson.decodeFromString<List<Car>>(response.bodyAsText()) }
+        return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
+    }
+
     // The slash stops "http://api" from also matching "http://api.example.com".
     private fun isApi(url: String) = url.startsWith(baseUrl.trimEnd('/') + "/")
 

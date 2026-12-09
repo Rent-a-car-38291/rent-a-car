@@ -61,7 +61,7 @@ class CarSearchTest {
             "bodyStyle":"Sedan","modelYear":2023,"power":208,"transmission":"Automatic","color":"white",
             "batteryCapacityKwh":60.0,"consumptionKwhPer100Km":14.0,"averageRating":null}]"""
         val car = ApiJson.decodeFromString<List<Car>>(json).single()
-        assertEquals(Car(7, "BEV", "Tesla Model 3", 35.0, "Sedan", "Automatic"), car)
+        assertEquals(Car(7, "BEV", "Tesla Model 3", 35.0, "Sedan", "Automatic", licensePlate = "AB-123-C", status = "Available"), car)
         assertEquals("electric · sedan · automatic", car.summary)
     }
 }

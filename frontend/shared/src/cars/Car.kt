@@ -15,6 +15,9 @@ data class Car(
     val fuelType: String? = null,
     // shortcut: the car list has no photos yet (GET /cars/{id} has them as "images"); show them once the list sends one
     val photoUrl: String? = null,
+    // Only the list of your own cars (GET /accounts/me/cars) sends these: "Available" or "Maintenance".
+    val licensePlate: String? = null,
+    val status: String? = null,
 )
 
 /** "electric", "combustion" or "hydrogen". */
