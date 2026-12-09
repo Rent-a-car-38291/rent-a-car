@@ -5,6 +5,7 @@ import com.avans.rentacar.api.ApiError
 import com.avans.rentacar.api.MemoryTokenStore
 import com.avans.rentacar.cars.Daypart
 import com.avans.rentacar.reserve.fullDate
+import com.avans.rentacar.reserve.hasStarted
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.content.TextContent
@@ -14,9 +15,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ReserveTest {
@@ -56,5 +59,16 @@ class ReserveTest {
     @Test
     fun `the date reads like the design`() {
         assertEquals("Wed 11 Nov 2026", fullDate(LocalDate(2026, 11, 11)))
+    }
+
+    @Test
+    fun `a daypart that has begun today can't be reserved, later ones and other days can`() {
+        val today = LocalDate(2026, 11, 22)
+        val oneOClock = LocalDateTime(2026, 11, 22, 13, 0)
+        assertTrue(hasStarted(Daypart.MORNING, today, oneOClock))
+        assertTrue(hasStarted(Daypart.AFTERNOON, today, oneOClock))
+        assertFalse(hasStarted(Daypart.EVENING, today, oneOClock))
+        assertFalse(hasStarted(Daypart.MORNING, LocalDate(2026, 11, 23), oneOClock))
+        assertTrue(hasStarted(Daypart.EVENING, LocalDate(2026, 11, 21), oneOClock))
     }
 }

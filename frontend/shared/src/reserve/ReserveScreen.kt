@@ -38,13 +38,19 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
 /** "Wed 11 Nov 2026", the date format of the design. */
 fun fullDate(date: LocalDate): String =
     "${date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} ${date.day} ${date.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} ${date.year}"
+
+/** Whether the daypart of that day has begun. The API only refuses past dates, so the page doesn't offer these. */
+fun hasStarted(daypart: Daypart, day: LocalDate, now: LocalDateTime): Boolean =
+    day < now.date || (day == now.date && now.hour >= daypart.startHour)
 
 /**
  * Page 9, reserve: pick a day of the coming two weeks and a daypart, then reserve. Taken dayparts show "taken".
@@ -76,17 +82,23 @@ fun ReserveScreen(api: Api, carId: Int, onBack: () -> Unit) {
         }
     }
 
+    // The day is read once: a tap on another day while this runs must not change what was reserved.
     fun reserve(daypart: Daypart) = scope.launch {
+        val date = day
         busy = true
         error = null
         try {
-            api.reserve(carId, day, daypart)
-            reserved = "Reserved. ${fullDate(day)}, ${daypart.label}."
+            api.reserve(carId, date, daypart)
+            reserved = "Reserved. ${fullDate(date)}, ${daypart.label.replaceFirstChar { it.uppercase() }}."
         } catch (e: ApiError) {
             if (e.status == 409) {
                 error = ApiError("Someone just took this slot. Pick another.", status = 409)
                 chosen = null
-                free = runCatching { api.freeDayparts(carId, day) }.getOrNull() ?: free
+                try {
+                    if (date == day) free = api.freeDayparts(carId, date)
+                } catch (refresh: ApiError) {
+                    // keep the old list: the message already says to pick another slot
+                }
             } else {
                 error = e
             }
@@ -129,22 +141,27 @@ fun ReserveScreen(api: Api, carId: Int, onBack: () -> Unit) {
 
         Text("daypart", style = AcidTheme.type.mono, color = AcidTheme.colors.muted)
         val dayparts = free
+        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
         if (dayparts == null) {
             if (error == null) Text("checking the day", style = AcidTheme.type.body)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Daypart.entries.forEach { d ->
-                    if (d in dayparts) {
+                    val started = hasStarted(d, day, now)
+                    if (d in dayparts && !started) {
                         AcidChip("${d.label} · ${d.hours}", selected = chosen == d, onClick = { chosen = d })
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${d.label} · ${d.hours}", style = AcidTheme.type.body, color = AcidTheme.colors.muted, modifier = Modifier.weight(1f))
-                            StatusTag("taken", TagTone.Off)
+                            StatusTag(if (started) "started" else "taken", TagTone.Off)
                         }
                     }
                 }
             }
-            if (dayparts.isEmpty()) Text("This car is fully booked on this day.", style = AcidTheme.type.body)
+            when {
+                dayparts.isEmpty() -> Text("This car is fully booked on this day.", style = AcidTheme.type.body)
+                dayparts.all { hasStarted(it, day, now) } -> Text("No daypart is left on this day. Pick another day.", style = AcidTheme.type.body)
+            }
         }
 
         car?.let { c ->

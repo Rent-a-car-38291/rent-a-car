@@ -2,10 +2,10 @@ package com.avans.rentacar.cars
 
 import kotlinx.datetime.LocalDate
 
-enum class Daypart(val label: String, val hours: String) {
-    MORNING("morning", "06:00 to 12:00"),
-    AFTERNOON("afternoon", "12:00 to 18:00"),
-    EVENING("evening", "18:00 to 24:00"),
+enum class Daypart(val label: String, val hours: String, val startHour: Int) {
+    MORNING("morning", "06:00 to 12:00", 6),
+    AFTERNOON("afternoon", "12:00 to 18:00", 12),
+    EVENING("evening", "18:00 to 24:00", 18),
 }
 
 /** The three kinds of car, with the API's name for each. */

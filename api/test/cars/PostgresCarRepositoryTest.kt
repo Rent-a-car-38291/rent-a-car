@@ -69,6 +69,18 @@ class PostgresCarRepositoryTest {
     }
 
     @Test
+    fun CarsOwnedByReturnsExactlyTheCarsOfThatOwnerInIdOrder() {
+        val all = repository.allCars()
+        val owners = all.mapNotNull { it.ownerId }.distinct()
+        assertTrue(owners.isNotEmpty())
+
+        for (owner in owners) {
+            assertEquals(all.filter { it.ownerId == owner }.map { it.id }, repository.carsOwnedBy(owner).map { it.id })
+        }
+        assertEquals(emptyList(), repository.carsOwnedBy(-5))
+    }
+
+    @Test
     fun UpdateAndFindOfUnknownCarReturnNull() {
         val car = repository.allCars().first()
 
