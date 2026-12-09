@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,11 +36,11 @@ import com.avans.rentacar.search.ErrorBanner
 import com.avans.rentacar.theme.AcidTheme
 import kotlinx.coroutines.launch
 
-/** The private cars the logged-in user offers: photo block, brand, plate, summary and status. Pages of [PageSize] cars. */
+/** The private cars the logged-in user offers: photo block, brand, plate, summary and status, a page at a time. */
 @Composable
 fun MyCarsScreen(api: Api) {
     var cars by remember { mutableStateOf(emptyList<Car>()) }
-    var total by remember { mutableStateOf(0) }
+    var total by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<ApiError?>(null) }
     val scope = rememberCoroutineScope()

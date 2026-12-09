@@ -60,9 +60,19 @@ fun App() {
     // shortcut: the mode is not remembered across launches yet, store it on the device with Account settings
     var mode by remember { mutableStateOf(ThemeMode.System) }
     var screen by remember { mutableStateOf<Screen>(Screen.Intro) }
-    val toWelcome = { screen = Screen.Welcome }
+    // Where a visitor goes after logging in: the page that asked for the account, otherwise Car search.
+    var afterLogIn by remember { mutableStateOf<Screen>(Screen.CarSearch) }
+    val toWelcome = { afterLogIn = Screen.CarSearch; screen = Screen.Welcome }
     val tokens = rememberTokenStore()
     val api = remember { Api(store = tokens) }
+    val needsAccount = { target: Screen ->
+        if (api.token == null) {
+            afterLogIn = target
+            screen = Screen.LogIn
+        } else {
+            screen = target
+        }
+    }
     val scope = rememberCoroutineScope()
     var loginNotice by remember { mutableStateOf<String?>(null) }
     api.onSessionExpired = {
@@ -71,7 +81,11 @@ fun App() {
     }
     // Checked while the intro plays; the intro waits at most 2 seconds more for a slow server.
     val loginCheck = remember { scope.async { api.checkLogin() } }
-    val loggedIn = { loginNotice = null; screen = Screen.CarSearch }
+    val loggedIn = {
+        loginNotice = null
+        screen = afterLogIn
+        afterLogIn = Screen.CarSearch
+    }
     // Welcome's cars and count; it shows without them when the server can't be reached.
     var welcomeCars by remember { mutableStateOf<Page<Car>?>(null) }
     LaunchedEffect(api) {
@@ -98,7 +112,7 @@ fun App() {
             )
         }
         Screen.CarSearch -> AcidTheme(mode) {
-            CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }, onMyCars = { screen = if (api.token == null) Screen.LogIn else Screen.MyCars })
+            CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }, onMyCars = { needsAccount(Screen.MyCars) })
         }
         Screen.MyCars -> AcidTheme(mode) { MyCars(api, onFind = { screen = Screen.CarSearch }) }
         Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
