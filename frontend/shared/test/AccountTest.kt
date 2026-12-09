@@ -101,4 +101,21 @@ class AccountTest {
         assertTrue(api.checkLogin())
         assertEquals("abc", api.token)
     }
+
+    @Test
+    fun `another server never gets the token, and its 401 is not an expired login`() = runTest {
+        var sent: String? = "not called"
+        var expired = 0
+        val api = Api("http://api", MemoryTokenStore("abc"), MockEngine { request ->
+            sent = request.headers[HttpHeaders.Authorization]
+            respond("", HttpStatusCode.Unauthorized)
+        })
+        api.onSessionExpired = { expired++ }
+
+        assertFailsWith<ApiError> { api.image("http://api.example.com/1/2/3.png") }
+
+        assertNull(sent)
+        assertEquals("abc", api.token)
+        assertEquals(0, expired)
+    }
 }

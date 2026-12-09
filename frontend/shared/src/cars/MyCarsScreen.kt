@@ -31,7 +31,7 @@ import com.avans.rentacar.components.OutlineCard
 import com.avans.rentacar.components.SecondaryButton
 import com.avans.rentacar.components.StatusTag
 import com.avans.rentacar.components.TagTone
-import com.avans.rentacar.search.ErrorBanner
+import com.avans.rentacar.components.ErrorBanner
 import com.avans.rentacar.theme.AcidTheme
 import kotlinx.coroutines.launch
 

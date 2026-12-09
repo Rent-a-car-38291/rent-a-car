@@ -17,6 +17,7 @@ import com.avans.rentacar.api.rememberTokenStore
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
 import com.avans.rentacar.cars.MyCarsScreen
+import com.avans.rentacar.detail.CarDetailScreen
 import com.avans.rentacar.search.CarSearchScreen
 import com.avans.rentacar.components.AppShell
 import com.avans.rentacar.components.Destination
@@ -47,7 +48,9 @@ sealed interface Screen {
     data object CreateAccount : Screen
     data object LogIn : Screen
     data object MyCars : Screen
-    data class CarDetail(val id: Int) : Screen
+    /** [back] is where "Back" goes: Welcome or Car search. */
+    data class CarDetail(val id: Int, val back: Screen) : Screen
+    data class Reserve(val car: CarDetail) : Screen
 }
 
 /** Where the intro goes: logged in straight to Car search, otherwise Welcome. */
@@ -91,19 +94,23 @@ fun App() {
             WelcomeScreen(
                 cars = welcomeCars?.items.orEmpty(),
                 total = welcomeCars?.total,
-                onCar = { screen = Screen.CarDetail(it) },
+                onCar = { screen = Screen.CarDetail(it, Screen.Welcome) },
                 onBrowse = { screen = Screen.CarSearch },
                 onCreateAccount = { screen = Screen.CreateAccount },
                 onLogIn = { screen = Screen.LogIn },
             )
         }
         Screen.CarSearch -> AcidTheme(mode) {
-            CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }, onMyCars = { screen = if (api.token == null) Screen.LogIn else Screen.MyCars })
+            CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it, Screen.CarSearch) }, onBack = toWelcome.takeIf { api.token == null }, onMyCars = { screen = if (api.token == null) Screen.LogIn else Screen.MyCars })
         }
         Screen.MyCars -> AcidTheme(mode) { MyCars(api, onFind = { screen = Screen.CarSearch }) }
         Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
         Screen.LogIn -> AcidTheme(mode) { LogInScreen(api, loginNotice, loggedIn, onCreateAccount = { screen = Screen.CreateAccount }, onBack = toWelcome) }
-        is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
+        is Screen.CarDetail -> AcidTheme(mode) {
+            // shortcut: there is no "Manage" yet; pass it once the owner's pages exist
+            CarDetailScreen(api, s.id, onBack = { screen = s.back }, onReserve = { screen = if (api.token != null) Screen.Reserve(s) else Screen.LogIn })
+        }
+        is Screen.Reserve -> AcidTheme(mode) { PlaceholderScreen("reserve", "Reserving car ${s.car.id} comes here.", { screen = s.car }) }
     }
 }
 
