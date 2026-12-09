@@ -109,6 +109,13 @@ class OrganizationRepository(dataSource: DataSource) {
             .singleOrNull()?.let { Membership(userId, organizationId, Role.valueOf(it[Memberships.role])) }
     }
 
+    /** Every member of the organization: admins first, then by name (ignoring case), then by id so equal names keep one order. */
+    fun members(organizationId: Int): List<Member> = transaction(db) {
+        (Memberships innerJoin Users).selectAll().where { Memberships.organizationId eq organizationId }
+            .map { Member(it[Users.id], it[Users.name], Role.valueOf(it[Memberships.role])) }
+            .sortedWith(compareBy<Member>({ it.role }, { it.name.lowercase() }, { it.userId }))
+    }
+
     fun setRole(organizationId: Int, userId: Int, role: Role): ChangeResult = change(organizationId, userId, role)
 
     fun remove(organizationId: Int, userId: Int): ChangeResult = change(organizationId, userId, null)
