@@ -1,6 +1,6 @@
 # Deploying to Azure
 
-Every merge into `main` builds the API and the web portal, pushes them as one Docker image to GitHub Container Registry and deploys it to an Azure Web App. The API serves the portal at its own address, https://rentacar-api-3691a5.azurewebsites.net/, so the portal needs no CORS setting. Pull requests only build and test. A newer push to the same branch cancels the run that is still going (see `concurrency` in [.github/workflows/build.yml](../.github/workflows/build.yml)).
+Every merge into `main` builds the API and the web portal, pushes them as one Docker image to GitHub Container Registry and deploys it to an Azure Web App. The API serves the portal at its own address, https://rentacar.azurewebsites.net/. That address must still be in `CORS_ORIGINS` (step 5): browsers send an `Origin` header when they load the portal's JavaScript modules, and the API refuses any origin it does not list. Pull requests only build and test. A newer push to the same branch cancels the run that is still going (see `concurrency` in [.github/workflows/build.yml](../.github/workflows/build.yml)).
 
 ```
 merge into main ─► GitHub Actions: test, build, package jar and web portal (release)
@@ -17,7 +17,7 @@ Local development does not change: `docker compose up -d` and `./kotlin run -m a
 | Resource group | `rent-a-car` | (Belgium Central, only its metadata) |
 | PostgreSQL Flexible Server, B1ms | `rentacar-db-denmarkeast`, database `rentacar` | Denmark East |
 | App Service plan, F1 | `rentacar-plan` | Denmark East |
-| Web App | `rentacar-api-3691a5`, https://rentacar-api-3691a5.azurewebsites.net | Denmark East |
+| Web App | `rentacar`, https://rentacar.azurewebsites.net | Denmark East |
 
 The admin user is `rentacarADMINdb`. The password is only in Azure and in your password manager.
 
@@ -92,6 +92,7 @@ Go to Web App > **Settings > Environment variables > App settings** and add each
 | `IMAGES_DIRECTORY` | `/home/uploads` |
 | `WEBSITES_ENABLE_APP_SERVICE_STORAGE` | `true` (keeps `/home` across restarts, so car photos survive a deploy) |
 | `WEBSITES_PORT` | `8080` |
+| `CORS_ORIGINS` | `https://<default domain>`, the Web App's own address (without it the web portal stays on its loader) |
 
 ### 6. Let GitHub deploy
 
