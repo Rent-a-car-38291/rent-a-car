@@ -130,6 +130,28 @@ fun Application.configureCars(
         }
 
         authenticate {
+            // Every member may see the organization's cars: every member may manage them, like the report.
+            get("/organizations/{id}/cars") {
+                val id = call.parameters.getOrFail<Int>("id")
+                val paging = parsePaging(call.request.queryParameters)
+                when {
+                    !organizations.exists(id) -> call.respond(HttpStatusCode.NotFound)
+                    organizations.findMembership(id, call.principal<User>()!!.id) == null -> call.respond(HttpStatusCode.Forbidden)
+                    paging == null -> call.respond(HttpStatusCode.BadRequest)
+                    else -> {
+                        val cars = repository.carsOfOrganization(id)
+                        call.setTotalCount(cars.size)
+                        val averages = ratings?.averages().orEmpty() // one query for all cars
+                        call.respond(JsonArray(cars.page(paging).map { car ->
+                            car.toJson(buildMap {
+                                put("serviceDue", JsonPrimitive(car.serviceDue))
+                                if (ratings != null) put("averageRating", JsonPrimitive(averages[car.id]))
+                            })
+                        }))
+                    }
+                }
+            }
+
             post("/cars") {
                 val user = call.principal<User>()!!
                 val request = call.receive<AddCarRequest>()
