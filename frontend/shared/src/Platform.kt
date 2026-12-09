@@ -16,4 +16,4 @@ expect fun prefersReducedMotion(): Boolean
 expect fun defaultServerUrl(): String
 
 /** The API deployed on Azure, see docs/deployment.md. */
-const val AZURE_API_URL = "https://rentacar-api-3691a5.azurewebsites.net"
+const val AZURE_API_URL = "https://rentacar.azurewebsites.net"
