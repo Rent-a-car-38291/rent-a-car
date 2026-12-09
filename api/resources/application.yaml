@@ -6,6 +6,10 @@ ktor:
             - org.jetbrains.amper.ktor.ApplicationKt.module
     deployment:
         port: 8080
+seed:
+    # Fills an empty database with demo accounts, trips, ratings and car pictures on start, in development mode only.
+    # Off by default: the demo accounts share a public password, so a server never gets them by accident.
+    demoData: "$SEED_DEMO_DATA:false"
 cors:
     # Comma-separated origins of the web portal, for example https://portal.example.com. Development mode also allows localhost.
     origins: "$CORS_ORIGINS:"
