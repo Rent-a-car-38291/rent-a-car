@@ -153,6 +153,18 @@ fun Application.configureCars(
                 }
             }
 
+            // The private cars of the logged-in user, paged like GET /cars.
+            get("/accounts/me/cars") {
+                val paging = parsePaging(call.request.queryParameters)
+                if (paging == null) {
+                    call.respond(HttpStatusCode.BadRequest)
+                    return@get
+                }
+                val cars = repository.carsOwnedBy(call.principal<User>()!!.id)
+                call.setTotalCount(cars.size)
+                call.respond(cars.page(paging))
+            }
+
             // Owner, or a member for an organization car.
             get("/cars/{id}/tco") {
                 val id = call.parameters["id"]?.toIntOrNull()

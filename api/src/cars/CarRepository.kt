@@ -11,6 +11,8 @@ interface CarRepository {
     fun findCar(id: Int): Car?
     /** The cars that belong to the organization. */
     fun carsOfOrganization(organizationId: Int): List<Car> = allCars().filter { it.organizationId == organizationId }
+    /** The private cars the user owns (organization cars are left out). */
+    fun carsOwnedBy(userId: Int): List<Car> = allCars().filter { it.ownerId == userId }
     /** Saves a new car and returns it with its id. Throws LicensePlateTakenException when the plate is taken. */
     fun addCar(car: Car): Car
     /** Overwrites the editable fields of the car; null when it doesn't exist (anymore). Throws LicensePlateTakenException when the plate is taken. */

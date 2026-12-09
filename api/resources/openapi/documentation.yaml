@@ -88,6 +88,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /accounts/me/cars:
+    get:
+      tags: [Accounts]
+      summary: List my own cars
+      description: The private cars the logged-in user owns, by id. Organization cars are left out (see the organization's cars). Paged like GET /cars.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: One page of your cars. The number of your cars is in X-Total-Count.
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Car"
+        "400":
+          description: A limit or offset outside the paging rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing, invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /cars/compare:
     get:
       tags: [Cars]
