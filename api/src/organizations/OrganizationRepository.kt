@@ -1,14 +1,19 @@
 package com.example.organizations
 
+import com.example.Paging
 import com.example.accounts.Users
 import com.example.accounts.createUsers
+import org.jetbrains.exposed.v1.core.Case
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.intLiteral
+import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -109,11 +114,18 @@ class OrganizationRepository(dataSource: DataSource) {
             .singleOrNull()?.let { Membership(userId, organizationId, Role.valueOf(it[Memberships.role])) }
     }
 
-    /** Every member of the organization: admins first, then by name (ignoring case), then by id so equal names keep one order. */
-    fun members(organizationId: Int): List<Member> = transaction(db) {
+    /** One page of the members: admins first, then by name (ignoring case), then by id so equal names keep one order. One query with the page in the database. */
+    fun members(organizationId: Int, paging: Paging): List<Member> = transaction(db) {
+        val roleRank = Case().When(Memberships.role eq Role.ADMIN.name, intLiteral(Role.ADMIN.ordinal)).Else(intLiteral(Role.MEMBER.ordinal))
         (Memberships innerJoin Users).selectAll().where { Memberships.organizationId eq organizationId }
+            .orderBy(roleRank to SortOrder.ASC, Users.name.lowerCase() to SortOrder.ASC, Users.id to SortOrder.ASC)
+            .limit(paging.limit).offset(paging.offset.toLong())
             .map { Member(it[Users.id], it[Users.name], Role.valueOf(it[Memberships.role])) }
-            .sortedWith(compareBy<Member>({ it.role }, { it.name.lowercase() }, { it.userId }))
+    }
+
+    // The number of members, ignoring the paging.
+    fun memberCount(organizationId: Int): Int = transaction(db) {
+        Memberships.selectAll().where { Memberships.organizationId eq organizationId }.count().toInt()
     }
 
     fun setRole(organizationId: Int, userId: Int, role: Role): ChangeResult = change(organizationId, userId, role)

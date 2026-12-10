@@ -1,7 +1,6 @@
 package com.example.organizations
 
 import com.example.accounts.User
-import com.example.page
 import com.example.parsePaging
 import com.example.setTotalCount
 import io.ktor.http.*
@@ -43,9 +42,8 @@ fun Application.configureOrganizations(organizations: OrganizationRepository) {
                     organizations.findMembership(id, call.principal<User>()!!.id) == null -> call.respond(HttpStatusCode.Forbidden)
                     paging == null -> call.respond(HttpStatusCode.BadRequest)
                     else -> {
-                        val members = organizations.members(id)
-                        call.setTotalCount(members.size)
-                        call.respond(members.page(paging))
+                        call.setTotalCount(organizations.memberCount(id))
+                        call.respond(organizations.members(id, paging))
                     }
                 }
             }
