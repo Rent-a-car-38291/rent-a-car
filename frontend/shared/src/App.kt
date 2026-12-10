@@ -21,6 +21,7 @@ import com.avans.rentacar.components.AppShell
 import com.avans.rentacar.components.Destination
 import com.avans.rentacar.components.StatTile
 import com.avans.rentacar.gallery.ComponentGallery
+import com.avans.rentacar.organizations.OrganizationsStub
 import com.avans.rentacar.start.IntroScreen
 import com.avans.rentacar.start.WelcomeScreen
 import com.avans.rentacar.theme.AcidTheme
@@ -95,16 +96,16 @@ fun App() {
                 onLogIn = { screen = Screen.LogIn },
             )
         }
-        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }) }
+        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }, onLogIn = { screen = Screen.LogIn }) }
         Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
         Screen.LogIn -> AcidTheme(mode) { LogInScreen(api, loginNotice, loggedIn, onCreateAccount = { screen = Screen.CreateAccount }, onBack = toWelcome) }
         is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
     }
 }
 
-/** Car search as a visitor. Until they are built, the other tabs show the component gallery. */
+/** Car search, and the fleet report under account. Until they are built, the other tabs show the component gallery. */
 @Composable
-private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?) {
+private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?, onLogIn: () -> Unit) {
     var tab by remember { mutableStateOf("find") }
     AppShell(
         destinations = Destinations,
@@ -112,7 +113,10 @@ private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Un
         onSelect = { tab = it },
         sidebarFooter = { StatTile("bonus points", "1,240") },
     ) {
-        if (tab == "find") CarSearchScreen(api, onCar, onBack)
-        else ComponentGallery(mode, onModeChange)
+        when (tab) {
+            "find" -> CarSearchScreen(api, onCar, onBack)
+            "account" -> OrganizationsStub(api, onLogIn)
+            else -> ComponentGallery(mode, onModeChange)
+        }
     }
 }

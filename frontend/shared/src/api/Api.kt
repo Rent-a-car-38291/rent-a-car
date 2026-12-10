@@ -3,6 +3,7 @@ package com.avans.rentacar.api
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
+import com.avans.rentacar.organizations.ReportRow
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.api.createClientPlugin
@@ -111,6 +112,16 @@ class Api(
 
     // The slash stops "http://api" from also matching "http://api.example.com".
     private fun isApi(url: String) = url.startsWith(baseUrl.trimEnd('/') + "/")
+
+    /** `GET /organizations/{id}/report`: one row per car of the organization, for its members (403 for others). */
+    suspend fun report(organizationId: Int): List<ReportRow> {
+        val response = send { client.get("$baseUrl/organizations/$organizationId/report") }
+        return decode { ApiJson.decodeFromString<List<ReportRow>>(response.bodyAsText()) }
+    }
+
+    /** The same report as CSV, as the API builds it (a header line, formula-safe cells). */
+    suspend fun reportCsv(organizationId: Int): String =
+        send { client.get("$baseUrl/organizations/$organizationId/report") { parameter("format", "csv") } }.bodyAsText()
 
     private inline fun <reified T> HttpRequestBuilder.json(body: T) {
         contentType(ContentType.Application.Json)
