@@ -6,6 +6,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
 import platform.Foundation.writeToURL
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
@@ -14,8 +15,7 @@ import platform.UIKit.UIApplication
 @OptIn(ExperimentalForeignApi::class)
 private val ShareSheetCsvSaver = CsvSaver { fileName, csv ->
     val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + fileName)
-    @Suppress("CAST_NEVER_SUCCEEDS")
-    (csv as NSString).writeToURL(url, atomically = true, encoding = NSUTF8StringEncoding, error = null)
+    NSString.create(string = csv).writeToURL(url, atomically = true, encoding = NSUTF8StringEncoding, error = null)
     val sheet = UIActivityViewController(activityItems = listOf(url), applicationActivities = null)
     var top = UIApplication.sharedApplication.keyWindow?.rootViewController
     while (top?.presentedViewController != null) top = top.presentedViewController

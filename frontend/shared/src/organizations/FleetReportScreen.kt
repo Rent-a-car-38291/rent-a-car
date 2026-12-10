@@ -48,6 +48,7 @@ import com.avans.rentacar.components.SecondaryButton
 import com.avans.rentacar.files.rememberCsvSaver
 import com.avans.rentacar.theme.AcidShapes
 import com.avans.rentacar.theme.AcidTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val TableBreakpoint = 720.dp
@@ -75,10 +76,15 @@ fun FleetReportScreen(api: Api, organizationId: Int, onBack: () -> Unit) {
         downloading = true
         try {
             saver.save(reportFileName(organizationId), api.reportCsv(organizationId))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: ApiError) {
             error = reportError(e)
+        } catch (e: Exception) {
+            error = ApiError("Couldn't save the CSV file. Try again.")
+        } finally {
+            downloading = false
         }
-        downloading = false
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(AcidTheme.colors.bg)) {
