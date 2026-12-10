@@ -1407,7 +1407,7 @@ paths:
     get:
       tags: [Organizations]
       summary: The cars of the organization
-      description: "The organization's cars in car order, each like in GET /cars with its `averageRating` (null without ratings) and `serviceDue`, true when more than 15000 km have passed since the last service. Every member may read it."
+      description: "The organization's cars in car order, each like in GET /cars (with its `averageRating`, null without ratings) plus `serviceDue`, true when more than 15000 km have passed since the last service, which GET /cars leaves out. Every member may read it."
       security:
         - bearerAuth: []
       parameters:
@@ -1425,7 +1425,11 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Car"
+                  allOf:
+                    - $ref: "#/components/schemas/Car"
+                    - type: object
+                      properties:
+                        serviceDue: { type: boolean, example: false }
         "400":
           description: Non-numeric id, a limit outside 1-100 or a negative offset
           content:
