@@ -6,6 +6,7 @@ import com.example.database.useTestDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -15,6 +16,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -381,5 +383,78 @@ class OrganizationRoutesTest {
         client.setRole(t.organizationId, t.memberId, "ADMIN", t.admin)
         assertEquals(HttpStatusCode.NoContent, client.delete("/accounts/${t.adminId}") { bearerAuth(t.admin) }.status)
         assertNull(role(t.organizationId, t.adminId))
+    }
+
+    private suspend fun HttpClient.myOrganizations(token: String, query: String = "") =
+        get("/accounts/me/organizations$query") { bearerAuth(token) }
+
+    private suspend fun HttpResponse.organizations() = Json.decodeFromString<List<OrganizationWithRole>>(bodyAsText())
+
+    private suspend fun HttpClient.createOrganization(name: String, token: String) =
+        postJson("/organizations", """{"name":"$name"}""", token).json()["id"]!!.jsonPrimitive.int
+
+    @Test
+    fun ListShowsMyOrganizationsWithMyRoleSortedByNameIgnoringCase() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val t = client.team() // "Rent Co", piet is a member
+        val zebra = client.createOrganization("Zebra Cars", t.member)
+        val avans = client.createOrganization("Avans Rentals", t.admin)
+        val bolt = client.createOrganization("bolt cars", t.member) // lowercase: sorts between A and R, not after Z
+        client.accept(client.inviteCode(avans, t.admin), t.member)
+
+        val response = client.myOrganizations(t.member)
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            listOf(
+                OrganizationWithRole(avans, "Avans Rentals", Role.MEMBER),
+                OrganizationWithRole(bolt, "bolt cars", Role.ADMIN),
+                OrganizationWithRole(t.organizationId, "Rent Co", Role.MEMBER),
+                OrganizationWithRole(zebra, "Zebra Cars", Role.ADMIN),
+            ),
+            response.organizations(),
+        )
+        assertEquals(
+            listOf(OrganizationWithRole(avans, "Avans Rentals", Role.ADMIN), OrganizationWithRole(t.organizationId, "Rent Co", Role.ADMIN)),
+            client.myOrganizations(t.admin).organizations(),
+        )
+    }
+
+    @Test
+    fun ListIsEmptyOutsideAnyOrganizationAndAfterLeaving() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val t = client.team()
+
+        assertEquals(emptyList(), client.myOrganizations(t.outsider).organizations())
+
+        assertEquals(HttpStatusCode.NoContent, client.removeMember(t.organizationId, t.memberId, t.member).status)
+        assertEquals(emptyList(), client.myOrganizations(t.member).organizations())
+    }
+
+    @Test
+    fun ListIsPagedWithTheTotalInAHeader() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val (_, token) = client.signUp()
+        val ids = listOf("A", "B", "C").map { client.createOrganization(it, token) }
+
+        val response = client.myOrganizations(token, "?limit=1&offset=1")
+
+        assertEquals("3", response.headers["X-Total-Count"])
+        assertEquals(listOf(OrganizationWithRole(ids[1], "B", Role.ADMIN)), response.organizations())
+        assertEquals(HttpStatusCode.BadRequest, client.myOrganizations(token, "?limit=0").status)
+        assertEquals(HttpStatusCode.BadRequest, client.myOrganizations(token, "?offset=-1").status)
+        assertEquals(HttpStatusCode.BadRequest, client.myOrganizations(token, "?limit=x").status)
+    }
+
+    @Test
+    fun ListWithoutValidTokenReturnsUnauthorized() = testApplication {
+        useTestDatabase()
+        application { module() }
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/accounts/me/organizations").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.myOrganizations("unknown").status)
     }
 }

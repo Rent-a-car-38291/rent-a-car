@@ -1055,6 +1055,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /accounts/me/organizations:
+    get:
+      tags: [Organizations]
+      summary: Your organizations
+      description: The organizations the logged-in user belongs to, each with that user's role, sorted by name (ignoring case).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: The organizations, an empty list when there are none
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrganizationWithRole"
+        "400":
+          description: A limit outside 1-100, a negative offset or a non-numeric value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing, invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /logout:
     post:
       tags: [Accounts]
@@ -1699,6 +1733,13 @@ components:
       properties:
         id: { type: integer, example: 1 }
         name: { type: string, example: Rent Co }
+    OrganizationWithRole:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Rent Co }
+        role: { type: string, enum: [ADMIN, MEMBER], description: The logged-in user's role in this organization }
     InviteResponse:
       type: object
       required: [code]

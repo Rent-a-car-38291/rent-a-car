@@ -8,6 +8,9 @@ enum class Role { ADMIN, MEMBER }
 data class Organization(val id: Int, val name: String)
 
 @Serializable
+data class OrganizationWithRole(val id: Int, val name: String, val role: Role)
+
+@Serializable
 data class Membership(val userId: Int, val organizationId: Int, val role: Role)
 
 @Serializable

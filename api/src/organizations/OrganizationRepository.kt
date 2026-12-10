@@ -8,7 +8,9 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.ReferenceOption
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -68,6 +70,15 @@ class OrganizationRepository(dataSource: DataSource) {
             it[role] = Role.ADMIN.name
         }
         Organization(id, name)
+    }
+
+    // By lower-cased name, so the order doesn't depend on the database's collation putting capitals first,
+    // then by id, so two organizations with the same name keep a fixed order.
+    fun forUser(userId: Int): List<OrganizationWithRole> = transaction(db) {
+        (Organizations innerJoin Memberships).selectAll()
+            .where { Memberships.userId eq userId }
+            .orderBy(Organizations.name.lowerCase() to SortOrder.ASC, Organizations.id to SortOrder.ASC)
+            .map { OrganizationWithRole(it[Organizations.id], it[Organizations.name], Role.valueOf(it[Memberships.role])) }
     }
 
     fun exists(id: Int): Boolean = transaction(db) { !Organizations.selectAll().where { Organizations.id eq id }.empty() }
