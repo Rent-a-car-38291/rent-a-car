@@ -1390,6 +1390,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /organizations/{id}/members:
+    get:
+      tags: [Organizations]
+      summary: The members of the organization
+      description: Each member with their name and role, admins first, then by name. Every member may read it. The email addresses are left out.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: One page of the members. The number of members is in X-Total-Count.
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Member"
+        "400":
+          description: Non-numeric id, a limit outside 1-100 or a negative offset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not a member of this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /organizations/{id}/cars:
+    get:
+      tags: [Organizations]
+      summary: The cars of the organization
+      description: "The organization's cars in car order, each like in GET /cars (with its `averageRating`, null without ratings) plus `serviceDue`, true when more than 15000 km have passed since the last service, which GET /cars leaves out. Every member may read it."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: One page of the cars, an empty list when it has none. The number of cars is in X-Total-Count.
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/Car"
+                    - type: object
+                      properties:
+                        serviceDue: { type: boolean, example: false }
+        "400":
+          description: Non-numeric id, a limit outside 1-100 or a negative offset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not a member of this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /organizations/{id}/members/{userId}:
     put:
       tags: [Organizations]
@@ -1611,7 +1709,7 @@ components:
         insurancePerYear: { type: number, example: 600.0, description: EUR }
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
-        averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars and GET /cars/{id}" }
+        averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
     BEVCar:
       type: object
       required: [type, id, ownerId, brand, licensePlate, mileage, status, rate, location, doors, bodyStyle, modelYear, power, transmission, color, batteryCapacityKwh, consumptionKwhPer100Km, purchasePrice, insurancePerYear, roadTaxPerYear, maintenancePerYear]
@@ -1639,7 +1737,7 @@ components:
         insurancePerYear: { type: number, example: 600.0, description: EUR }
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
-        averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars and GET /cars/{id}" }
+        averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
     FCEVCar:
       type: object
       required: [type, id, ownerId, brand, licensePlate, mileage, status, rate, location, doors, bodyStyle, modelYear, power, transmission, color, tankCapacityKg, consumptionKgPer100Km, purchasePrice, insurancePerYear, roadTaxPerYear, maintenancePerYear]
@@ -1667,7 +1765,7 @@ components:
         insurancePerYear: { type: number, example: 600.0, description: EUR }
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
-        averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars and GET /cars/{id}" }
+        averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
     CostPerKm:
       type: object
       required: [carId, costPerKm, currency]
@@ -1756,6 +1854,13 @@ components:
       properties:
         userId: { type: integer, example: 2 }
         organizationId: { type: integer, example: 1 }
+        role: { type: string, enum: [ADMIN, MEMBER] }
+    Member:
+      type: object
+      required: [userId, name, role]
+      properties:
+        userId: { type: integer, example: 2 }
+        name: { type: string, example: Noor Jansen }
         role: { type: string, enum: [ADMIN, MEMBER] }
     CarReportRow:
       type: object

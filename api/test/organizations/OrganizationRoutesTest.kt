@@ -19,6 +19,7 @@ import io.ktor.server.testing.testApplication
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.amper.ktor.module
@@ -41,8 +42,8 @@ class OrganizationRoutesTest {
     private suspend fun HttpResponse.json() = Json.parseToJsonElement(bodyAsText()).jsonObject
 
     // Registers and logs in a user, returning its id and token.
-    private suspend fun HttpClient.signUp(email: String = "jan@example.com"): Pair<Int, String> {
-        val id = postJson("/accounts", """{"name":"Jan","email":"$email","password":"supersecret"}""").json()["id"]!!.jsonPrimitive.int
+    private suspend fun HttpClient.signUp(email: String = "jan@example.com", name: String = "Jan"): Pair<Int, String> {
+        val id = postJson("/accounts", """{"name":"$name","email":"$email","password":"supersecret"}""").json()["id"]!!.jsonPrimitive.int
         val token = postJson("/login", """{"email":"$email","password":"supersecret"}""").json()["token"]!!.jsonPrimitive.content
         return id to token
     }
@@ -456,5 +457,76 @@ class OrganizationRoutesTest {
 
         assertEquals(HttpStatusCode.Unauthorized, client.get("/accounts/me/organizations").status)
         assertEquals(HttpStatusCode.Unauthorized, client.myOrganizations("unknown").status)
+    }
+
+    private suspend fun HttpClient.members(organizationId: Int, token: String?, query: String = "") =
+        get("/organizations/$organizationId/members$query") { token?.let { bearerAuth(it) } }
+
+    // [userId, name, role] per member, in the order of the response.
+    private suspend fun HttpResponse.memberRows() = Json.parseToJsonElement(bodyAsText()).jsonArray.map { member ->
+        val m = member.jsonObject
+        Triple(m["userId"]!!.jsonPrimitive.int, m["name"]!!.jsonPrimitive.content, m["role"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun MembersListsEveryMemberWithNameAndRoleAdminsFirstThenByName() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val (zoeId, zoe) = client.signUp("zoe@example.com", "Zoe")
+        val (annaId, anna) = client.signUp("anna@example.com", "anna")
+        val (bramId, bram) = client.signUp("bram@example.com", "Bram")
+        val organizationId = client.createOrganization(zoe)
+        client.accept(client.inviteCode(organizationId, zoe), bram)
+        client.accept(client.inviteCode(organizationId, zoe), anna)
+
+        // A member may read it too, not only an admin.
+        val response = client.members(organizationId, anna)
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("3", response.headers["X-Total-Count"])
+        assertEquals(listOf(Triple(zoeId, "Zoe", "ADMIN"), Triple(annaId, "anna", "MEMBER"), Triple(bramId, "Bram", "MEMBER")), response.memberRows())
+        assertFalse(response.bodyAsText().contains("@example.com"), "members don't see each other's email")
+    }
+
+    @Test
+    fun MembersIsPaged() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val t = client.team()
+
+        val response = client.members(t.organizationId, t.admin, "?limit=1&offset=1")
+
+        assertEquals("2", response.headers["X-Total-Count"])
+        assertEquals(listOf(t.memberId), response.memberRows().map { it.first })
+        assertEquals(HttpStatusCode.BadRequest, client.members(t.organizationId, t.admin, "?limit=0").status)
+        assertEquals(HttpStatusCode.BadRequest, client.members(t.organizationId, t.admin, "?offset=-1").status)
+    }
+
+    @Test
+    fun MembersOfAnotherOrganizationAreForbidden() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val t = client.team()
+
+        assertEquals(HttpStatusCode.Forbidden, client.members(t.organizationId, t.outsider).status)
+    }
+
+    @Test
+    fun MembersOfAnUnknownOrganizationIsNotFoundAndANonNumericIdABadRequest() = testApplication {
+        useTestDatabase()
+        application { module() }
+        val (_, token) = client.signUp()
+
+        assertEquals(HttpStatusCode.NotFound, client.members(999, token).status)
+        assertEquals(HttpStatusCode.BadRequest, client.get("/organizations/abc/members") { bearerAuth(token) }.status)
+    }
+
+    @Test
+    fun MembersWithoutValidTokenReturnsUnauthorized() = testApplication {
+        useTestDatabase()
+        application { module() }
+
+        assertEquals(HttpStatusCode.Unauthorized, client.members(1, null).status)
+        assertEquals(HttpStatusCode.Unauthorized, client.members(1, "unknown").status)
     }
 }
