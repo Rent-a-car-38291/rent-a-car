@@ -1,6 +1,7 @@
 package com.example.organizations
 
 import com.example.accounts.User
+import com.example.page
 import com.example.parsePaging
 import com.example.setTotalCount
 import io.ktor.http.*
@@ -14,6 +15,18 @@ import io.ktor.server.util.*
 fun Application.configureOrganizations(organizations: OrganizationRepository) {
     routing {
         authenticate {
+            // A person is in few organizations, so the whole list is read and paged in memory.
+            get("/accounts/me/organizations") {
+                val paging = parsePaging(call.request.queryParameters)
+                if (paging == null) {
+                    call.respond(HttpStatusCode.BadRequest)
+                    return@get
+                }
+                val mine = organizations.forUser(call.principal<User>()!!.id)
+                call.setTotalCount(mine.size)
+                call.respond(mine.page(paging))
+            }
+
             post("/organizations") {
                 val name = call.receive<CreateOrganizationRequest>().name.trim()
                 if (name.isEmpty()) {
