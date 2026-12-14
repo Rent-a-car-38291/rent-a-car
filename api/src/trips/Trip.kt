@@ -9,16 +9,27 @@ import kotlin.math.roundToInt
 // The most one trip may report; keeps a typo from handing out a lifetime of points.
 internal const val MAX_TRIP_KM = 10_000
 
+// The most route points one trip may send: a point every 5 seconds for almost 14 hours.
+internal const val MAX_ROUTE_POINTS = 10_000
+
+// One measured position of the route, in degrees (WGS 84, like a car's location).
 @Serializable
-data class Trip(val id: Int, val reservationId: Int, val distanceKm: Int, val score: Int, val startedAt: String?, val durationMinutes: Int?)
+data class RoutePoint(val latitude: Double, val longitude: Double)
+
+internal fun RoutePoint.isValid() = latitude in -90.0..90.0 && longitude in -180.0..180.0
+
+// route is in driving order, empty when the app sent none.
+@Serializable
+data class Trip(val id: Int, val reservationId: Int, val distanceKm: Int, val score: Int, val startedAt: String?, val durationMinutes: Int?, val route: List<RoutePoint>)
 
 // startedAt is when the renter started the trip, an ISO instant; both are null for a trip sent in one call.
 @Serializable
 data class StartTripResponse(val reservationId: Int, val startedAt: String)
 
 // The numbers are measured by the app; the score and the points are always calculated by the server.
+// The route is optional, so a trip without location points (or from an older app) can still be recorded.
 @Serializable
-data class TripRequest(val distanceKm: Int, val hardAccelerations: Int, val hardBrakes: Int)
+data class TripRequest(val distanceKm: Int, val hardAccelerations: Int, val hardBrakes: Int, val route: List<RoutePoint> = emptyList())
 
 @Serializable
 data class TripResponse(val trip: Trip, val pointsAwarded: Int, val bonusPoints: Int)
