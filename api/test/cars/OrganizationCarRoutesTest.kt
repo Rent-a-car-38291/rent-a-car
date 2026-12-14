@@ -170,4 +170,64 @@ class OrganizationCarRoutesTest {
         assertTrue("ORG-8" in plates)
         assertFalse("PRIV-8" in plates)
     }
+
+    private suspend fun Setup.organizationCars(token: String?, query: String = "", id: Int = organizationId) =
+        client.get("/organizations/$id/cars$query") { token?.let { bearerAuth(it) } }
+
+    private suspend fun HttpResponse.plates() =
+        Json.parseToJsonElement(bodyAsText()).jsonArray.map { it.jsonObject["licensePlate"]!!.jsonPrimitive.content }
+
+    @Test
+    fun OrganizationCarsListsOnlyItsOwnCarsInCarOrder() = testApplication {
+        val s = setup()
+        s.addCar("ORG-1")
+        s.addCar("ORG-2")
+        s.client.postJson("/cars", carRequest("PRIV-1"), s.member.second) // the member's own car
+        val other = s.client.postJson("/organizations", """{"name":"Other Co"}""", s.outsider).json()["id"]!!.jsonPrimitive.int
+        s.client.postJson("/cars", carRequest("OTHER-1", other), s.outsider)
+
+        for (token in listOf(s.member.second, s.admin.second)) {
+            val response = s.organizationCars(token)
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals("2", response.headers["X-Total-Count"])
+            assertEquals(listOf("ORG-1", "ORG-2"), response.plates())
+        }
+    }
+
+    @Test
+    fun OrganizationCarsHaveServiceDueAndAverageRating() = testApplication {
+        val s = setup()
+        s.addCar("ORG-1")
+
+        val car = Json.parseToJsonElement(s.organizationCars(s.member.second).bodyAsText()).jsonArray.single().jsonObject
+
+        assertEquals(s.organizationId, car["organizationId"]!!.jsonPrimitive.int)
+        assertEquals("false", car["serviceDue"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, car["averageRating"])
+    }
+
+    @Test
+    fun OrganizationCarsAreEmptyWithoutCarsAndPaged() = testApplication {
+        val s = setup()
+        assertEquals(emptyList(), s.organizationCars(s.member.second).plates())
+
+        s.addCar("ORG-1")
+        s.addCar("ORG-2")
+        val page = s.organizationCars(s.member.second, "?limit=1&offset=1")
+        assertEquals("2", page.headers["X-Total-Count"])
+        assertEquals(listOf("ORG-2"), page.plates())
+        assertEquals(HttpStatusCode.BadRequest, s.organizationCars(s.member.second, "?limit=101").status)
+        assertEquals(HttpStatusCode.BadRequest, s.organizationCars(s.member.second, "?offset=-1").status)
+    }
+
+    @Test
+    fun OrganizationCarsAreOnlyForMembers() = testApplication {
+        val s = setup()
+
+        assertEquals(HttpStatusCode.Forbidden, s.organizationCars(s.outsider).status)
+        assertEquals(HttpStatusCode.NotFound, s.organizationCars(s.member.second, id = 999).status)
+        assertEquals(HttpStatusCode.BadRequest, s.client.get("/organizations/abc/cars") { bearerAuth(s.member.second) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, s.organizationCars(null).status)
+        assertEquals(HttpStatusCode.Unauthorized, s.organizationCars("unknown").status)
+    }
 }

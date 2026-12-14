@@ -1,6 +1,8 @@
 package com.example.organizations
 
 import com.example.accounts.User
+import com.example.parsePaging
+import com.example.setTotalCount
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
@@ -28,6 +30,21 @@ fun Application.configureOrganizations(organizations: OrganizationRepository) {
                     !organizations.exists(id) -> call.respond(HttpStatusCode.NotFound)
                     organizations.findMembership(id, call.principal<User>()!!.id)?.role != Role.ADMIN -> call.respond(HttpStatusCode.Forbidden)
                     else -> call.respond(HttpStatusCode.Created, InviteResponse(organizations.invite(id)))
+                }
+            }
+
+            // Every member may see who else is in it, like the report.
+            get("/organizations/{id}/members") {
+                val id = call.parameters.getOrFail<Int>("id")
+                val paging = parsePaging(call.request.queryParameters)
+                when {
+                    !organizations.exists(id) -> call.respond(HttpStatusCode.NotFound)
+                    organizations.findMembership(id, call.principal<User>()!!.id) == null -> call.respond(HttpStatusCode.Forbidden)
+                    paging == null -> call.respond(HttpStatusCode.BadRequest)
+                    else -> {
+                        call.setTotalCount(organizations.memberCount(id))
+                        call.respond(organizations.members(id, paging))
+                    }
                 }
             }
 
