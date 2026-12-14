@@ -595,6 +595,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /trips/{id}:
+    get:
+      tags: [Trips]
+      summary: One of your trips, with its route
+      description: |
+        A finished trip opened again, for example from the trip history: the numbers, when and with which car, the points it earned and the route.
+        Only the renter who drove it may open it, because the route shows where they drove. pointsAwarded follows the same rule as when the trip was recorded (distanceKm * score / 100, rounded down).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: The trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripDetail"
+        "400":
+          description: Non-numeric id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Someone else's trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown trip (a started trip that has not ended is not a trip yet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /cars/{id}/trips:
     get:
       tags: [Trips]
@@ -1870,12 +1912,14 @@ components:
         longitude: { type: number, minimum: -180, maximum: 180, example: 4.9041 }
     Trip:
       type: object
-      required: [id, reservationId, distanceKm, score, startedAt, durationMinutes, route]
+      required: [id, reservationId, distanceKm, score, hardAccelerations, hardBrakes, startedAt, durationMinutes, route]
       properties:
         id: { type: integer, example: 1 }
         reservationId: { type: integer, example: 1 }
         distanceKm: { type: integer, example: 100 }
         score: { type: integer, minimum: 0, maximum: 100, example: 75 }
+        hardAccelerations: { type: integer, nullable: true, example: 2, description: As sent by the app; null for a trip recorded before they were stored }
+        hardBrakes: { type: integer, nullable: true, example: 3, description: As sent by the app; null for a trip recorded before they were stored }
         startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z", description: When the trip was started, null for a trip sent in one call }
         durationMinutes: { type: integer, nullable: true, example: 95, description: Whole minutes from start to end (rounded up), null for a trip sent in one call }
         route:
@@ -1908,6 +1952,26 @@ components:
         score: { type: integer, minimum: 0, maximum: 100, example: 75 }
         startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z" }
         durationMinutes: { type: integer, nullable: true, example: 95 }
+    TripDetail:
+      type: object
+      required: [id, reservationId, carId, date, daypart, distanceKm, score, hardAccelerations, hardBrakes, startedAt, durationMinutes, pointsAwarded, route]
+      properties:
+        id: { type: integer, example: 1 }
+        reservationId: { type: integer, example: 4 }
+        carId: { type: integer, example: 3 }
+        date: { type: string, format: date, example: "2026-10-12" }
+        daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
+        distanceKm: { type: integer, example: 100 }
+        score: { type: integer, minimum: 0, maximum: 100, example: 75 }
+        hardAccelerations: { type: integer, nullable: true, example: 2, description: Null for a trip recorded before they were stored }
+        hardBrakes: { type: integer, nullable: true, example: 3, description: Null for a trip recorded before they were stored }
+        startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z", description: Null for a trip sent in one call }
+        durationMinutes: { type: integer, nullable: true, example: 95, description: Null for a trip sent in one call }
+        pointsAwarded: { type: integer, example: 75, description: Points this trip earned }
+        route:
+          type: array
+          description: In driving order; empty when the app sent none
+          items: { $ref: "#/components/schemas/RoutePoint" }
     LeaderboardEntry:
       type: object
       required: [name, bonusPoints]

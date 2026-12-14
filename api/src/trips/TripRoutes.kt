@@ -45,6 +45,18 @@ fun Application.configureTrips(reservations: ReservationRepository, trips: TripR
                 call.respond(trips.history(userId, null, filter))
             }
 
+            // Only the renter: the route shows exactly where they drove, so not even the car's managers may open it.
+            get("/trips/{id}") {
+                val id = call.parameters["id"]?.toIntOrNull()
+                val found = id?.let(trips::find)
+                when {
+                    id == null -> call.respond(HttpStatusCode.BadRequest)
+                    found == null -> call.respond(HttpStatusCode.NotFound)
+                    found.second != call.principal<User>()!!.id -> call.respond(HttpStatusCode.Forbidden)
+                    else -> call.respond(found.first)
+                }
+            }
+
             get("/accounts/{id}/stats") {
                 val id = call.parameters["id"]?.toIntOrNull()
                 val stats = id?.let(trips::stats)
@@ -126,7 +138,8 @@ private suspend fun ApplicationCall.recordTrip(trips: TripRepository, reservatio
     }
     val score = calculateScore(request.distanceKm, request.hardAccelerations, request.hardBrakes)
     val points = bonusPoints(request.distanceKm, score)
-    val saved = trips.record(reservationId, principal<User>()!!.id, request.distanceKm, score, points, endedAt, request.route)
+    val saved = trips.record(reservationId, principal<User>()!!.id, request.distanceKm, score, points, endedAt, request.route,
+        request.hardAccelerations, request.hardBrakes)
     if (saved == null) respond(HttpStatusCode.Conflict)
     else respond(HttpStatusCode.Created, TripResponse(saved.first, points, saved.second))
 }
