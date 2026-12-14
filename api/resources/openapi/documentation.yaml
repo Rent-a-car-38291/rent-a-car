@@ -11,7 +11,7 @@ paths:
     get:
       tags: [Cars]
       summary: List cars
-      description: The filters can be combined, and any invalid value gives 400. sort orders by rate, range (km on a full tank or battery) or costPerKm (energy cost per km at the standard prices), with a leading - for descending; equal values keep the fleet order. With a location (lat and lon) the cars are sorted nearest first and sort is only validated. With date and daypart only the cars that are free then are listed (not reserved, not in Maintenance). Every car has an averageRating (null without ratings), calculated for all cars in one query.
+      description: The filters can be combined, and any invalid value gives 400. sort orders by rate, range (km on a full tank or battery) or costPerKm (energy cost per km at the standard prices), with a leading - for descending; equal values keep the fleet order. With a location (lat and lon) the cars are sorted nearest first and sort is only validated. With date and daypart only the cars that are free then are listed (not reserved, not in Maintenance). Every car has an averageRating (null without ratings), calculated for all cars in one query, and a photoUrl with the url of its first photo (null without photos), for the cars on the page in one query.
       parameters:
         - { name: date, in: query, description: "ISO date, today or later. Together with daypart", schema: { type: string, format: date, example: "2026-10-12" } }
         - { name: daypart, in: query, description: Together with date, schema: { type: string, enum: [MORNING, AFTERNOON, EVENING] } }
@@ -1450,7 +1450,7 @@ paths:
     get:
       tags: [Organizations]
       summary: The cars of the organization
-      description: "The organization's cars in car order, each like in GET /cars (with its `averageRating`, null without ratings) plus `serviceDue`, true when more than 15000 km have passed since the last service, which GET /cars leaves out. Every member may read it."
+      description: "The organization's cars in car order, each like in GET /cars (with its `averageRating`, null without ratings, and `photoUrl`, its first photo or null) plus `serviceDue`, true when more than 15000 km have passed since the last service, which GET /cars leaves out. Every member may read it."
       security:
         - bearerAuth: []
       parameters:
@@ -1719,6 +1719,7 @@ components:
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
         averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
+        photoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The url of the car's first (oldest) photo, served by GET /images/{name}; null when it has no photo. Only in GET /cars and GET /organizations/{id}/cars (GET /cars/{id} lists them all in images)" }
     BEVCar:
       type: object
       required: [type, id, ownerId, brand, licensePlate, mileage, status, rate, location, doors, bodyStyle, modelYear, power, transmission, color, batteryCapacityKwh, consumptionKwhPer100Km, purchasePrice, insurancePerYear, roadTaxPerYear, maintenancePerYear]
@@ -1747,6 +1748,7 @@ components:
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
         averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
+        photoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The url of the car's first (oldest) photo, served by GET /images/{name}; null when it has no photo. Only in GET /cars and GET /organizations/{id}/cars (GET /cars/{id} lists them all in images)" }
     FCEVCar:
       type: object
       required: [type, id, ownerId, brand, licensePlate, mileage, status, rate, location, doors, bodyStyle, modelYear, power, transmission, color, tankCapacityKg, consumptionKgPer100Km, purchasePrice, insurancePerYear, roadTaxPerYear, maintenancePerYear]
@@ -1775,6 +1777,7 @@ components:
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
         averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
+        photoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The url of the car's first (oldest) photo, served by GET /images/{name}; null when it has no photo. Only in GET /cars and GET /organizations/{id}/cars (GET /cars/{id} lists them all in images)" }
     CostPerKm:
       type: object
       required: [carId, costPerKm, currency]
