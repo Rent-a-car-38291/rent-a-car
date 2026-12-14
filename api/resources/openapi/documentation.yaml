@@ -263,6 +263,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /cars/{id}/images/{name}:
+    delete:
+      tags: [Cars]
+      summary: Delete a photo of a car
+      description: |
+        The same people who may add a photo: the owner, or a member of the organization for an organization car. The photo is named like in its url: for "/images/3f2b9c1e.jpg" in the images of GET /cars/{id}, the name is "3f2b9c1e.jpg".
+        The photo is removed from the car and its file is deleted, so its url answers 404 from then on. This frees a place for a new photo (at most 10 per car).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - { name: name, in: path, required: true, description: "The photo's file name, the last part of its url", schema: { type: string, example: 3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg } }
+      responses:
+        "204":
+          description: Photo deleted
+        "400":
+          description: Non-numeric id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not your car, or an organization car and you are not a member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown car, or the car has no photo with this name (also when the photo is on another car)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /images/{name}:
     get:
       tags: [Cars]

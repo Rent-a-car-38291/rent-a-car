@@ -164,4 +164,97 @@ class ImageRoutesTest {
 
         assertEquals(HttpStatusCode.Conflict, upload(jpeg).status)
     }
+
+    // --- Deleting a photo ---
+
+    private suspend fun Setup.deletePhoto(url: String, token: String? = owner, carId: Any = this.carId): HttpResponse =
+        client.delete("/cars/$carId/images/${url.substringAfterLast('/')}") { token?.let { bearerAuth(it) } }
+
+    private suspend fun Setup.photosOfCar(): List<String> =
+        Json.parseToJsonElement(client.get("/cars/$carId") { bearerAuth(owner) }.bodyAsText()).jsonObject["images"]!!.jsonArray.map { it.jsonPrimitive.content }
+
+    private fun fileOf(url: String) = TestDatabase.imagesDirectory.resolve(url.substringAfterLast('/'))
+
+    @Test
+    fun TheOwnerDeletesAPhotoAndItIsGoneFromTheCarTheDiskAndItsUrl() = withCar {
+        val kept = upload(jpeg).url()
+        val deleted = upload(png, declaredType = "image/png", fileName = "photo.png").url()
+
+        assertEquals(HttpStatusCode.NoContent, deletePhoto(deleted).status)
+
+        assertEquals(listOf(kept), photosOfCar())
+        assertFalse(Files.exists(fileOf(deleted)))
+        assertEquals(HttpStatusCode.NotFound, client.get(deleted).status)
+        assertTrue(Files.exists(fileOf(kept)))
+        assertEquals(HttpStatusCode.OK, client.get(kept).status)
+    }
+
+    @Test
+    fun DeletingAPhotoTwiceGives404TheSecondTime() = withCar {
+        val url = upload(jpeg).url()
+        assertEquals(HttpStatusCode.NoContent, deletePhoto(url).status)
+
+        assertEquals(HttpStatusCode.NotFound, deletePhoto(url).status)
+    }
+
+    @Test
+    fun DeletingAPhotoFreesAPlaceForANewOne() = withCar {
+        val first = upload(jpeg).url()
+        repeat(MAX_IMAGES_PER_CAR - 1) { upload(jpeg) }
+        assertEquals(HttpStatusCode.Conflict, upload(jpeg).status)
+
+        deletePhoto(first)
+
+        assertEquals(HttpStatusCode.Created, upload(jpeg).status)
+    }
+
+    @Test
+    fun DeletingNeedsLoginAndACarYouManage() = withCar {
+        val url = upload(jpeg).url()
+
+        assertEquals(HttpStatusCode.Unauthorized, deletePhoto(url, token = null).status)
+        assertEquals(HttpStatusCode.Forbidden, deletePhoto(url, token = other).status)
+        assertEquals(listOf(url), photosOfCar())
+        assertTrue(Files.exists(fileOf(url)))
+    }
+
+    @Test
+    fun DeletingAnswers400ForANonNumericCarAnd404ForAnUnknownCarOrPhoto() = withCar {
+        val url = upload(jpeg).url()
+
+        assertEquals(HttpStatusCode.BadRequest, deletePhoto(url, carId = "abc").status)
+        assertEquals(HttpStatusCode.NotFound, deletePhoto(url, carId = carId + 100_000).status)
+        assertEquals(HttpStatusCode.NotFound, deletePhoto("/images/${UUID.randomUUID()}.jpg").status)
+        assertEquals(listOf(url), photosOfCar())
+    }
+
+    @Test
+    fun APhotoCanOnlyBeDeletedThroughTheCarItIsOn() = withCar {
+        val url = upload(jpeg).url()
+        val otherCar = client.post("/cars") {
+            bearerAuth(owner)
+            contentType(ContentType.Application.Json)
+            setBody("""{"type":"BEV","brand":"Test","licensePlate":"IMG-${UUID.randomUUID()}","mileage":1,"rate":50.0,
+                "location":{"latitude":1.0,"longitude":2.0},"doors":4,"bodyStyle":"Sedan","modelYear":2024,"power":100,
+                "transmission":"Automatic","color":"Blue","capacity":50.0,"consumption":15.0}""")
+        }.let { Json.parseToJsonElement(it.bodyAsText()).jsonObject["id"]!!.jsonPrimitive.int }
+
+        // The owner manages both cars, but the photo is not on the other one.
+        assertEquals(HttpStatusCode.NotFound, deletePhoto(url, carId = otherCar).status)
+        assertEquals(listOf(url), photosOfCar())
+        assertTrue(Files.exists(fileOf(url)))
+    }
+
+    @Test
+    fun ANameThatIsNotAPhotoNeverReachesTheDisk() = withCar {
+        val url = upload(jpeg).url()
+        val outside = Files.createTempFile(TestDatabase.imagesDirectory.parent, "outside", ".jpg")
+
+        val response = client.delete("/cars/$carId/images/..%2F${outside.fileName}") { bearerAuth(owner) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertTrue(Files.exists(outside))
+        assertEquals(listOf(url), photosOfCar())
+        Files.deleteIfExists(outside)
+    }
 }

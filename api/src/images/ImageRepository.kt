@@ -5,10 +5,12 @@ import com.example.cars.createCars
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -66,6 +68,19 @@ class ImageRepository(dataSource: DataSource, private val directory: Path) {
     fun file(fileName: String): Path? {
         val known = transaction(db) { !Images.selectAll().where { Images.fileName eq fileName }.empty() }
         return if (known) directory.resolve(fileName) else null
+    }
+
+    /**
+     * Deletes one photo of the car by its file name (the last part of its url): the row, then the file. False when the car
+     * has no photo with that name, also when it is on another car, so a photo can only be deleted through the car it is on.
+     * Like file, the name is only looked up in the table, so a name like ../x never reaches the disk.
+     * The row goes first: a file without a row is never served, a row without its file would be listed but broken.
+     */
+    fun delete(carId: Int, fileName: String): Boolean {
+        // Two deletes at once: only the one that removed the row answers true and deletes the file.
+        val deleted = transaction(db) { Images.deleteWhere { (Images.fileName eq fileName) and (Images.carId eq carId) } } > 0
+        if (deleted) runCatching { Files.deleteIfExists(directory.resolve(fileName)) }
+        return deleted
     }
 
     // Call after the car is deleted: the rows are gone with it, the files are not.
