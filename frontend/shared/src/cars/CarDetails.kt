@@ -48,7 +48,7 @@ data class Location(val latitude: Double, val longitude: Double)
 data class Fact(val label: String, val value: String)
 
 /** The facts every car has, in the order the page shows them. */
-fun CarDetails.facts(costPerKm: Double): List<Fact> = listOf(
+fun CarDetails.facts(costPerKm: Double?): List<Fact> = listOf(
     Fact("type", kind?.label ?: type.lowercase()),
     Fact("license plate", licensePlate),
     Fact("body style", bodyStyle.lowercase()),
@@ -59,7 +59,7 @@ fun CarDetails.facts(costPerKm: Double): List<Fact> = listOf(
     Fact("color", color.lowercase()),
     Fact("mileage", "${grouped(mileage.toLong())} km"),
     Fact("rate", "${euros(rate)} per daypart"),
-    Fact("cost per km", euros(costPerKm)),
+    Fact("cost per km", costPerKm?.let { euros(it) } ?: "unavailable"),
 ) + energyFacts()
 
 /**

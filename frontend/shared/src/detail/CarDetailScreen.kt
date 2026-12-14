@@ -51,7 +51,7 @@ import com.avans.rentacar.theme.AcidTheme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-private class Loaded(val car: CarDetails, val costPerKm: Double, val ratings: CarRatings)
+private class Loaded(val car: CarDetails, val costPerKm: Double?, val ratings: CarRatings?)
 
 /**
  * Page 5, car detail: everyone can see it. Mobile: the gallery on top, Reserve fixed at the bottom,
@@ -69,10 +69,11 @@ fun CarDetailScreen(api: Api, id: Int, onBack: () -> Unit, onReserve: () -> Unit
     LaunchedEffect(id, attempt) {
         error = null
         try {
+            // The car is needed; cost per km and ratings are not, so their failure only blanks their own part.
             loaded = coroutineScope {
                 val car = async { api.car(id) }
-                val cost = async { api.costPerKm(id) }
-                val ratings = async { api.ratings(id) }
+                val cost = async { orNull { api.costPerKm(id) } }
+                val ratings = async { orNull { api.ratings(id) } }
                 Loaded(car.await(), cost.await(), ratings.await())
             }
         } catch (e: ApiError) {
@@ -150,7 +151,7 @@ private fun Wide(p: Page) {
                 CarMap(p.api, l.car.location)
                 WaveLine(Modifier.clipToBounds())
                 Text("ratings", style = AcidTheme.type.mono, color = AcidTheme.colors.muted)
-                RatingsList(l.ratings)
+                RatingsOrUnavailable(l.ratings)
             }
             // A fixed width: the extra space goes to the photos, never to longer lines.
             Column(Modifier.width(380.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -179,7 +180,7 @@ private fun Title(l: Loaded, large: Boolean = false) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (car.inMaintenance) StatusTag("maintenance", TagTone.Off)
             if (car.serviceDue) StatusTag("service due", TagTone.Attention)
-            Text(if (l.ratings.averageRating == null) l.ratings.summary() else "★ ${l.ratings.summary()}", style = t.mono, color = AcidTheme.colors.muted)
+            Text(l.ratings?.let { if (it.averageRating == null) it.summary() else "★ ${it.summary()}" } ?: "ratings unavailable", style = t.mono, color = AcidTheme.colors.muted)
         }
     }
 }
@@ -221,12 +222,22 @@ private fun ReserveBar(car: CarDetails, onReserve: () -> Unit) {
 
 /** Page 6 on mobile: its own page over Car detail. */
 @Composable
-private fun RatingsPage(ratings: CarRatings, onBack: () -> Unit) {
+private fun RatingsPage(ratings: CarRatings?, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         SecondaryButton("Back to the car", onBack)
         Text("ratings", style = AcidTheme.type.headline)
-        RatingsList(ratings)
+        RatingsOrUnavailable(ratings)
     }
+}
+
+/** A call the page can do without: its failure gives null instead of an error for the whole page. */
+private suspend fun <T> orNull(call: suspend () -> T): T? = try { call() } catch (e: ApiError) { null }
+
+/** The rating list, or a line saying it could not be loaded. */
+@Composable
+private fun RatingsOrUnavailable(ratings: CarRatings?) {
+    if (ratings == null) Text("ratings unavailable", style = AcidTheme.type.mono, color = AcidTheme.colors.muted)
+    else RatingsList(ratings)
 }
 
 /** Page 7 on mobile: a sheet over Car detail. */

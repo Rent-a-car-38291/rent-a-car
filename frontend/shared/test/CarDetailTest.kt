@@ -60,6 +60,11 @@ class CarDetailTest {
     }
 
     @Test
+    fun `cost per km says unavailable when it could not be loaded`() {
+        assertEquals("unavailable", combustion.facts(costPerKm = null).single { it.label == "cost per km" }.value)
+    }
+
+    @Test
     fun `status service and photos come from the API`() {
         assertFalse(combustion.inMaintenance)
         assertTrue(hydrogen.inMaintenance)

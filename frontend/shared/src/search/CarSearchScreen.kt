@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -73,8 +73,7 @@ private val FilterColumnBreakpoint = 720.dp
  * while scrolling. [onBack] adds a back button (to Welcome for a visitor).
  */
 @Composable
-fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null) {
-    var query by remember { mutableStateOf(CarQuery()) }
+fun CarSearchScreen(api: Api, query: CarQuery, onQuery: (CarQuery) -> Unit, grid: LazyGridState, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null) {
     var cars by remember { mutableStateOf(emptyList<Car>()) }
     var total by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
@@ -82,7 +81,6 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
     var attempt by remember { mutableIntStateOf(0) }
     var filtersOpen by remember { mutableStateOf(false) }
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    val grid = rememberLazyGridState()
 
     LaunchedEffect(query, attempt) {
         loading = true
@@ -120,7 +118,7 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
                 Column(
                     Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) { Filters(query) { query = it } }
+                ) { Filters(query) { onQuery(it) } }
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(240.dp),
@@ -131,15 +129,15 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 full { Header(onBack) }
-                full { FreeOn(query, today) { query = it } }
+                full { FreeOn(query, today) { onQuery(it) } }
                 full { CountLine(query, today, cars.size, total, loading, error != null, wide, filtersOpen) { filtersOpen = !filtersOpen } }
                 if (!wide && filtersOpen) full {
-                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { Filters(query) { query = it } }
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { Filters(query) { onQuery(it) } }
                 }
                 error?.let { e -> full { ErrorBanner(e, api, retry) } }
                 when {
                     loading && cars.isEmpty() -> items(4) { SkeletonCard() }
-                    !loading && error == null && cars.isEmpty() -> full { Empty(query) { query = query.cleared() } }
+                    !loading && error == null && cars.isEmpty() -> full { Empty(query) { onQuery(query.cleared()) } }
                     else -> items(cars, key = { it.id }) { SearchCarCard(it) { onCar(it.id) } }
                 }
                 if (loading && cars.isNotEmpty()) full {
