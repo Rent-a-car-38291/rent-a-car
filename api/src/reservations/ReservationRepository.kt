@@ -3,6 +3,8 @@ package com.example.reservations
 import com.example.accounts.Users
 import com.example.cars.Cars
 import com.example.cars.createCars
+import com.example.images.createImages
+import com.example.images.firstPhotoUrl
 import com.example.trips.TripStarts
 import com.example.trips.createTrips
 import org.jetbrains.exposed.v1.core.Case
@@ -64,7 +66,8 @@ enum class CancelResult { CANCELLED, GONE, NOT_ALLOWED }
 
 class ReservationRepository(dataSource: DataSource) {
     // createTrips: cancelling looks at the trip_starts table, so it has to exist even when nothing else made it.
-    private val db = Database.connect(dataSource).also { it.createTrips() }
+    // createImages: the list shows each car's first photo.
+    private val db = Database.connect(dataSource).also { it.createTrips(); it.createImages() }
 
     fun find(id: Int): Reservation? = transaction(db) { Reservations.selectAll().where { Reservations.id eq id }.singleOrNull()?.toReservation() }
 
@@ -103,16 +106,22 @@ class ReservationRepository(dataSource: DataSource) {
     }
 
     // The reservations of a renter in one query, newest first: the date, then the daypart, then the order they were made in.
-    fun list(userId: Int, filter: ReservationFilter): List<Reservation> = transaction(db) {
+    // Each row also has the car's brand and first photo, from the same query.
+    fun list(userId: Int, filter: ReservationFilter): List<ReservationListItem> = transaction(db) {
         val daypartRank = Case()
             .When(Reservations.daypart eq Daypart.EVENING.name, intLiteral(Daypart.EVENING.ordinal))
             .When(Reservations.daypart eq Daypart.AFTERNOON.name, intLiteral(Daypart.AFTERNOON.ordinal))
             .Else(intLiteral(Daypart.MORNING.ordinal))
-        Reservations.selectAll()
+        val photo = firstPhotoUrl(Reservations.carId)
+        (Reservations innerJoin Cars).select(Reservations.columns + Cars.brand + photo)
             .where { listCondition(userId, filter) }
             .orderBy(Reservations.date to SortOrder.DESC, daypartRank to SortOrder.DESC, Reservations.id to SortOrder.DESC)
             .limit(filter.limit).offset(filter.offset.toLong())
-            .map { it.toReservation() }
+            .map { row ->
+                val reservation = row.toReservation()
+                ReservationListItem(reservation.id, reservation.carId, reservation.userId, reservation.date, reservation.daypart, reservation.status,
+                    row[Cars.brand], row[photo])
+            }
     }
 
     // The number of reservations behind a list, ignoring the paging.

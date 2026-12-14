@@ -28,6 +28,14 @@ enum class ReservationStatus {
 @Serializable
 data class Reservation(val id: Int, val carId: Int, val userId: Int, val date: String, val daypart: Daypart, val status: ReservationStatus = ReservationStatus.RESERVED)
 
+// A row of the renter's reservation list: the reservation and, to show it without another call, the car's brand and
+// first photo (a url under /images, null when the car has no photo).
+@Serializable
+data class ReservationListItem(
+    val id: Int, val carId: Int, val userId: Int, val date: String, val daypart: Daypart, val status: ReservationStatus,
+    val carBrand: String, val carPhotoUrl: String?,
+)
+
 data class ReservationFilter(val status: ReservationStatus?, val limit: Int, val offset: Int)
 
 // Failure when the status is unknown or the limit or offset is outside the paging rules.
