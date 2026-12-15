@@ -1,5 +1,7 @@
 package com.avans.rentacar.api
 
+import com.avans.rentacar.bookings.Reservation
+import com.avans.rentacar.bookings.ReservationStatus
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
@@ -108,6 +110,19 @@ class Api(
         val response = send { client.get("$baseUrl/cars") { query.params(offset, limit).forEach { (k, v) -> parameter(k, v) } } }
         val cars = decode { ApiJson.decodeFromString<List<Car>>(response.bodyAsText()) }
         return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
+    }
+
+    /** `GET /reservations`: the logged-in account's reservations with this [status], newest first. */
+    suspend fun reservations(status: ReservationStatus, offset: Int = 0, limit: Int = PageSize): Page<Reservation> {
+        val response = send {
+            client.get("$baseUrl/reservations") {
+                parameter("status", status.name)
+                parameter("limit", limit)
+                parameter("offset", offset)
+            }
+        }
+        val rows = decode { ApiJson.decodeFromString<List<Reservation>>(response.bodyAsText()) }
+        return Page(rows, response.headers["X-Total-Count"]?.toIntOrNull() ?: rows.size)
     }
 
     // The slash stops "http://api" from also matching "http://api.example.com".

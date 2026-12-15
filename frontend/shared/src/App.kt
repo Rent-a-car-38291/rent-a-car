@@ -14,6 +14,7 @@ import com.avans.rentacar.api.Api
 import com.avans.rentacar.api.ApiError
 import com.avans.rentacar.api.Page
 import com.avans.rentacar.api.rememberTokenStore
+import com.avans.rentacar.bookings.BookingsScreen
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
 import com.avans.rentacar.search.CarSearchScreen
@@ -103,7 +104,7 @@ fun App() {
     }
 }
 
-/** Car search, and the fleet report under account. Until they are built, the other tabs show the component gallery. */
+/** Car search, bookings, and the fleet report under account. Until they are built, the other tabs show the component gallery. */
 @Composable
 private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?, onLogIn: () -> Unit) {
     var tab by remember { mutableStateOf("find") }
@@ -115,6 +116,7 @@ private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Un
     ) {
         when (tab) {
             "find" -> CarSearchScreen(api, onCar, onBack)
+            "bookings" -> BookingsScreen(api, onFindCar = { tab = "find" }, onLogIn)
             "account" -> OrganizationsStub(api, onLogIn)
             else -> ComponentGallery(mode, onModeChange)
         }
