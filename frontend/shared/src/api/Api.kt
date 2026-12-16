@@ -3,11 +3,8 @@ package com.avans.rentacar.api
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
-<<<<<<< HEAD
 import com.avans.rentacar.organizations.ReportRow
-=======
 import com.avans.rentacar.cars.CompareResponse
->>>>>>> 603b10f (Add compare car types page (#179))
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.api.createClientPlugin
@@ -114,7 +111,12 @@ class Api(
         return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
     }
 
-<<<<<<< HEAD
+    /** The cost and CO2 of [distanceKm] per car type (GET /cars/compare). */
+    suspend fun compare(distanceKm: Double): CompareResponse {
+        val response = send { client.get("$baseUrl/cars/compare") { parameter("distanceKm", distanceKm.toString()) } }
+        return decode { ApiJson.decodeFromString<CompareResponse>(response.bodyAsText()) }
+    }
+
     // The slash stops "http://api" from also matching "http://api.example.com".
     private fun isApi(url: String) = url.startsWith(baseUrl.trimEnd('/') + "/")
 
@@ -131,12 +133,6 @@ class Api(
     private inline fun <reified T> HttpRequestBuilder.json(body: T) {
         contentType(ContentType.Application.Json)
         setBody(ApiJson.encodeToString(body))
-=======
-    /** The cost and CO2 of [distanceKm] per car type (GET /cars/compare). */
-    suspend fun compare(distanceKm: Double): CompareResponse {
-        val response = send { client.get("$baseUrl/cars/compare") { parameter("distanceKm", distanceKm.toString()) } }
-        return decode { ApiJson.decodeFromString<CompareResponse>(response.bodyAsText()) }
->>>>>>> 603b10f (Add compare car types page (#179))
     }
 
     private suspend fun send(request: suspend () -> HttpResponse): HttpResponse {

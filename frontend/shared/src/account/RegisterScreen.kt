@@ -12,7 +12,7 @@ import com.avans.rentacar.api.Api
 import com.avans.rentacar.api.ApiError
 import com.avans.rentacar.components.AcidTextField
 import com.avans.rentacar.components.PrimaryButton
-import com.avans.rentacar.search.ErrorBanner
+import com.avans.rentacar.components.ErrorBanner
 import kotlinx.coroutines.launch
 
 /** What is wrong with each field of the register form; all null when it can be sent. */

@@ -27,21 +27,10 @@ import com.example.trips.configureTrips
 import com.example.reservations.ZONE
 import io.ktor.server.application.*
 import java.time.LocalDate
-import io.ktor.http.HttpMethod
-import io.ktor.server.application.*
-import io.ktor.server.plugins.cors.routing.CORS
 import java.nio.file.Path
 
 fun main(args: Array<String>) {
     io.ktor.server.netty.EngineMain.main(args)
-}
-
-internal fun Application.configureCors() {
-    install(CORS) {
-        allowHost("127.0.0.1:8081", schemes = listOf("http"))
-        allowHost("localhost:8081", schemes = listOf("http"))
-        allowMethod(HttpMethod.Get)
-    }
 }
 
 fun Application.module() {

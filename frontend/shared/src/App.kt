@@ -98,17 +98,17 @@ fun App() {
                 onLogIn = { screen = Screen.LogIn },
             )
         }
-        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onCompare = { screen = Screen.Compare }, onBack = toWelcome) }
+        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onCompare = { screen = Screen.Compare }, onBack = toWelcome.takeIf { api.token == null }, onLogIn = { screen = Screen.LogIn }) }
         Screen.Compare -> AcidTheme(mode) { CompareScreen(api, onBack = { screen = Screen.CarSearch }) }
-        Screen.CreateAccount -> AcidTheme(mode) { PlaceholderScreen("create account", "Signing up comes here.", toWelcome) }
-        Screen.LogIn -> AcidTheme(mode) { PlaceholderScreen("log in", "Logging in comes here.", toWelcome) }
+        Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
+        Screen.LogIn -> AcidTheme(mode) { LogInScreen(api, loginNotice, loggedIn, onCreateAccount = { screen = Screen.CreateAccount }, onBack = toWelcome) }
         is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
     }
 }
 
 /** Car search, and the fleet report under account. Until they are built, the other tabs show the component gallery. */
 @Composable
-private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onCompare: () -> Unit, onBack: (() -> Unit)?) {
+private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onCompare: () -> Unit, onBack: (() -> Unit)?, onLogIn: () -> Unit) {
     var tab by remember { mutableStateOf("find") }
     AppShell(
         destinations = Destinations,

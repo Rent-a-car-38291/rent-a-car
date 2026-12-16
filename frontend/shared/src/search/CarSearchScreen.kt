@@ -290,29 +290,3 @@ private fun Empty(query: CarQuery, onClear: () -> Unit) {
         if (query.filterCount > 0 || query.date != null) SecondaryButton("Clear filters", onClear)
     }
 }
-<<<<<<< HEAD
-
-/**
- * The server's message with "Try again". When the server didn't answer at all, also its address,
- * so a phone can point at the computer that runs the API.
- */
-@Composable
-fun ErrorBanner(error: ApiError, api: Api, onRetry: () -> Unit) {
-    val c = AcidTheme.colors
-    // shortcut: the address only lives until the app closes; keep it on the device if people need it more often
-    var address by remember { mutableStateOf(api.baseUrl) }
-    Column(
-        Modifier.fillMaxWidth().border(2.dp, c.error, AcidShapes.card).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("! ${error.message}", style = AcidTheme.type.body, color = c.fg)
-        if (error.unreachable) AcidTextField(address, { address = it }, "server address", placeholder = "http://192.168.1.20:8080")
-        Spacer(Modifier.height(4.dp))
-        PrimaryButton("Try again", {
-            api.baseUrl = address.trim().trimEnd('/')
-            onRetry()
-        })
-    }
-}
-=======
->>>>>>> 603b10f (Add compare car types page (#179))

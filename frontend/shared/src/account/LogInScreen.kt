@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import com.avans.rentacar.api.Api
 import com.avans.rentacar.api.ApiError
 import com.avans.rentacar.components.PrimaryButton
-import com.avans.rentacar.search.ErrorBanner
+import com.avans.rentacar.components.ErrorBanner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
