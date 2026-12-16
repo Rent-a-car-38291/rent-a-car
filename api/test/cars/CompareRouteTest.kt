@@ -7,11 +7,14 @@ import com.example.configureSerialization
 import com.example.database.TestDatabase
 import com.example.database.useTestDatabase
 import com.example.organizations.OrganizationRepository
+import io.ktor.client.request.header
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.*
+import org.jetbrains.amper.ktor.configureCors
 import kotlin.test.*
 
 class CompareRouteTest {
@@ -24,6 +27,7 @@ class CompareRouteTest {
     private fun withApp(block: suspend io.ktor.server.testing.ApplicationTestBuilder.() -> Unit) = testApplication {
         useTestDatabase()
         application {
+            configureCors()
             configureSerialization()
             configureSecurity(UserRepository(TestDatabase.dataSource), TokenRepository(TestDatabase.dataSource))
             configureCars(repository, OrganizationRepository(TestDatabase.dataSource))
@@ -46,6 +50,17 @@ class CompareRouteTest {
         assertEquals(12.6, types[1]["averageCost"]!!.jsonPrimitive.double, 1e-9) // 0.06 l * 2.10 EUR * 100
         assertEquals(13.8, types[1]["co2Kg"]!!.jsonPrimitive.double, 1e-9) // 0.06 l * 2.3 kg * 100
         assertEquals(1, types[1]["cars"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun AllowsLocalWebFrontendOrigins() = withApp {
+        listOf("http://127.0.0.1:8081", "http://localhost:8081").forEach { origin ->
+            val response = client.get("/cars/compare?distanceKm=100") {
+                header(HttpHeaders.Origin, origin)
+            }
+
+            assertEquals(origin, response.headers[HttpHeaders.AccessControlAllowOrigin])
+        }
     }
 
     @Test

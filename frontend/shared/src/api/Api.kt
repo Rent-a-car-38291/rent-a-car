@@ -147,7 +147,7 @@ class Api(
             throw e
         } catch (e: Throwable) {
             // Throwable, not Exception: on the web a failed fetch arrives as a JavaScript error.
-            throw ApiError("Can't reach the server at $baseUrl. Check your connection and try again.", unreachable = true)
+            throw ApiError("Can't reach the server. Check your connection and try again.", unreachable = true)
         }
         if (!response.status.isSuccess()) {
             // Only a refused token means the login expired; a 401 without one is a wrong password.

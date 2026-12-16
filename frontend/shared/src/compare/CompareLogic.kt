@@ -23,9 +23,9 @@ private fun twoDecimals(value: Double): String {
     return "${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
 }
 
-/** The types with the lowest [value]; ties all count. Nothing is marked when fewer than two types are compared. */
+/** The types with the lowest [value]; ties all count. */
 fun lowestTypes(types: List<TypeComparison>, value: (TypeComparison) -> Double): Set<String> {
-    if (types.size < 2) return emptySet()
+    if (types.isEmpty()) return emptySet()
     val lowest = types.minOf(value)
     return types.filter { value(it) == lowest }.map { it.type }.toSet()
 }

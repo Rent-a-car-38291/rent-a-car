@@ -43,7 +43,10 @@ class CompareTest {
     }
 
     @Test
-    fun `nothing is marked when only one type is compared`() {
-        assertEquals(emptySet(), lowestTypes(listOf(TypeComparison("BEV", 1, 9.0, 0.0))) { it.averageCost })
+    fun `the only available type is both cheapest and cleanest`() {
+        val onlyType = listOf(TypeComparison("BEV", 1, 9.0, 0.0))
+
+        assertEquals(setOf("BEV"), lowestTypes(onlyType) { it.averageCost })
+        assertEquals(setOf("BEV"), lowestTypes(onlyType) { it.co2Kg })
     }
 }

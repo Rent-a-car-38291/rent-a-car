@@ -78,6 +78,7 @@ fun CompareScreen(api: Api, onBack: () -> Unit) {
                 Text("compare car types", style = AcidTheme.type.headline, modifier = Modifier.weight(1f))
                 SecondaryButton("Back", onBack)
             }
+            error?.let { ErrorBanner(it, api, retry) }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AcidTextField(
                     value = text,
@@ -90,7 +91,6 @@ fun CompareScreen(api: Api, onBack: () -> Unit) {
                 )
                 PrimaryButton("Compare", onClick = { parseDistance(text)?.let { km = it; attempt++ } })
             }
-            error?.let { ErrorBanner(it, api, retry) }
             val response = result
             when {
                 loading -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
