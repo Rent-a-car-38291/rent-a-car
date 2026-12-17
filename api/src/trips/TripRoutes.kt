@@ -110,11 +110,13 @@ internal suspend fun ApplicationCall.ownReservation(reservations: ReservationRep
     return null
 }
 
-// Reads the measured numbers and saves the trip with its score and points. 409 when `notYet`, when the reservation
+// Reads the measured numbers and the route and saves the trip with its score and points. 400 for a coordinate out of
+// range or more than MAX_ROUTE_POINTS points. 409 when `notYet`, when the reservation
 // already has a trip, or (with endedAt) when the trip was never started.
 private suspend fun ApplicationCall.recordTrip(trips: TripRepository, reservationId: Int, endedAt: OffsetDateTime?, notYet: Boolean) {
     val request = receive<TripRequest>() // Ktor answers a missing field or a non-integer with 400
-    if (request.distanceKm !in 1..MAX_TRIP_KM || request.hardAccelerations < 0 || request.hardBrakes < 0) {
+    if (request.distanceKm !in 1..MAX_TRIP_KM || request.hardAccelerations < 0 || request.hardBrakes < 0 ||
+        request.route.size > MAX_ROUTE_POINTS || !request.route.all { it.isValid() }) {
         respond(HttpStatusCode.BadRequest)
         return
     }
@@ -124,7 +126,7 @@ private suspend fun ApplicationCall.recordTrip(trips: TripRepository, reservatio
     }
     val score = calculateScore(request.distanceKm, request.hardAccelerations, request.hardBrakes)
     val points = bonusPoints(request.distanceKm, score)
-    val saved = trips.record(reservationId, principal<User>()!!.id, request.distanceKm, score, points, endedAt)
+    val saved = trips.record(reservationId, principal<User>()!!.id, request.distanceKm, score, points, endedAt, request.route)
     if (saved == null) respond(HttpStatusCode.Conflict)
     else respond(HttpStatusCode.Created, TripResponse(saved.first, points, saved.second))
 }

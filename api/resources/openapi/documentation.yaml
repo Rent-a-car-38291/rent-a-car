@@ -412,6 +412,7 @@ paths:
       description: |
         Only the renter of the reservation, once per reservation, and not before the date of the reservation. The app sends what it measured; the server calculates the score and the points.
         The score is 100 minus 5 for every hard acceleration or hard brake per 100 km, never below 0. The points are distanceKm * score / 100, rounded down, and are added to the renter's bonusPoints.
+        The optional route (the measured positions, for the map) is stored with the trip and returned in the response. It does not change the score, the points or the distance.
       security:
         - bearerAuth: []
       parameters:
@@ -430,7 +431,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TripResponse"
         "400":
-          description: Non-numeric id, a missing or non-integer field, a negative number, 0 km, or more than 10000 km
+          description: Non-numeric id, a missing or non-integer field, a negative number, 0 km, more than 10000 km, a route point outside -90..90 latitude or -180..180 longitude, or more than 10000 route points
           content:
             application/json:
               schema:
@@ -529,7 +530,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TripResponse"
         "400":
-          description: Non-numeric id, a missing or non-integer field, a negative number, 0 km, or more than 10000 km. The trip stays started, so the app can send it again.
+          description: Non-numeric id, or an invalid body like for POST /reservations/{id}/trip (including the route). The trip stays started, so the app can send it again.
           content:
             application/json:
               schema:
@@ -1856,9 +1857,20 @@ components:
         distanceKm: { type: integer, minimum: 1, maximum: 10000, example: 100 }
         hardAccelerations: { type: integer, minimum: 0, example: 2 }
         hardBrakes: { type: integer, minimum: 0, example: 3 }
+        route:
+          type: array
+          maxItems: 10000
+          description: The measured positions in driving order, for the map. Optional; leave it out or send an empty list when there are none.
+          items: { $ref: "#/components/schemas/RoutePoint" }
+    RoutePoint:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90, example: 52.3676 }
+        longitude: { type: number, minimum: -180, maximum: 180, example: 4.9041 }
     Trip:
       type: object
-      required: [id, reservationId, distanceKm, score, startedAt, durationMinutes]
+      required: [id, reservationId, distanceKm, score, startedAt, durationMinutes, route]
       properties:
         id: { type: integer, example: 1 }
         reservationId: { type: integer, example: 1 }
@@ -1866,6 +1878,10 @@ components:
         score: { type: integer, minimum: 0, maximum: 100, example: 75 }
         startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z", description: When the trip was started, null for a trip sent in one call }
         durationMinutes: { type: integer, nullable: true, example: 95, description: Whole minutes from start to end (rounded up), null for a trip sent in one call }
+        route:
+          type: array
+          description: The route as it was sent, in driving order; empty when the app sent none
+          items: { $ref: "#/components/schemas/RoutePoint" }
     StartTripResponse:
       type: object
       required: [reservationId, startedAt]

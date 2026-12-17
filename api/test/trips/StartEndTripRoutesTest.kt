@@ -279,4 +279,85 @@ class StartEndTripRoutesTest {
     }
 
     private fun withUser(email: String) = UserRepository(TestDatabase.dataSource).register("Jan", email, "supersecret")!!.id
+
+    // --- The route of a trip ---
+
+    private fun tripWithRoute(km: Int, points: List<Pair<Double, Double>>) =
+        """{"distanceKm":$km,"hardAccelerations":0,"hardBrakes":0,"route":[${points.joinToString(",") { (lat, lon) -> """{"latitude":$lat,"longitude":$lon}""" }}]}"""
+
+    private fun JsonObject.route(): List<Pair<Double, Double>> =
+        this["trip"]!!.jsonObject["route"]!!.jsonArray.map { it.jsonObject["latitude"]!!.jsonPrimitive.double to it.jsonObject["longitude"]!!.jsonPrimitive.double }
+
+    private val amsterdamToUtrecht = listOf(52.3676 to 4.9041, 52.2500 to 4.9800, 52.0907 to 5.1214)
+
+    @Test
+    fun EndingWithARouteStoresItAndGivesItBackInDrivingOrder() = withApp {
+        val jan = client.signUp("jan@example.com")
+        val reservation = reserve(jan)
+        client.start(reservation, jan.token)
+
+        val response = client.end(reservation, tripWithRoute(40, amsterdamToUtrecht), jan.token)
+
+        assertEquals(HttpStatusCode.Created, response.status)
+        val json = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(amsterdamToUtrecht, json.route())
+        val tripId = json["trip"]!!.jsonObject["id"]!!.jsonPrimitive.int
+        assertEquals(amsterdamToUtrecht.map { (lat, lon) -> RoutePoint(lat, lon) }, TripRepository(TestDatabase.dataSource).route(tripId))
+    }
+
+    @Test
+    fun ATripWithoutARouteGivesAnEmptyRoute() = withApp {
+        val jan = client.signUp("jan@example.com")
+        val reservation = reserve(jan)
+        client.start(reservation, jan.token)
+
+        val json = Json.parseToJsonElement(client.end(reservation, trip(10), jan.token).bodyAsText()).jsonObject
+
+        assertEquals(emptyList(), json.route())
+    }
+
+    @Test
+    fun TheOneCallEndpointStoresTheRouteToo() = withApp {
+        val jan = client.signUp("jan@example.com")
+        val response = client.post("/reservations/${reserve(jan)}/trip") {
+            bearerAuth(jan.token)
+            contentType(ContentType.Application.Json)
+            setBody(tripWithRoute(40, amsterdamToUtrecht))
+        }
+
+        assertEquals(HttpStatusCode.Created, response.status)
+        assertEquals(amsterdamToUtrecht, Json.parseToJsonElement(response.bodyAsText()).jsonObject.route())
+    }
+
+    @Test
+    fun AnInvalidRouteGives400AndTheTripStaysStartedSoItCanBeRetried() = withApp {
+        val jan = client.signUp("jan@example.com")
+        val reservation = reserve(jan)
+        client.start(reservation, jan.token)
+
+        assertEquals(HttpStatusCode.BadRequest, client.end(reservation, tripWithRoute(10, listOf(90.5 to 4.9)), jan.token).status)
+        assertEquals(HttpStatusCode.BadRequest, client.end(reservation, tripWithRoute(10, listOf(52.3 to -180.1)), jan.token).status)
+        assertEquals(HttpStatusCode.BadRequest, client.end(reservation, """{"distanceKm":10,"hardAccelerations":0,"hardBrakes":0,"route":[{"latitude":52.3}]}""", jan.token).status)
+        assertEquals(HttpStatusCode.BadRequest, client.end(reservation, tripWithRoute(10, List(MAX_ROUTE_POINTS + 1) { 52.0 to 5.0 }), jan.token).status)
+        assertEquals(0, client.bonusPoints(jan))
+
+        val retry = client.end(reservation, tripWithRoute(10, listOf(-90.0 to -180.0, 90.0 to 180.0)), jan.token)
+
+        assertEquals(HttpStatusCode.Created, retry.status)
+        assertEquals(listOf(-90.0 to -180.0, 90.0 to 180.0), Json.parseToJsonElement(retry.bodyAsText()).jsonObject.route())
+    }
+
+    @Test
+    fun TheLongestAllowedRouteIsStoredWhole() = withApp {
+        val jan = client.signUp("jan@example.com")
+        val reservation = reserve(jan)
+        client.start(reservation, jan.token)
+        val route = List(MAX_ROUTE_POINTS) { 52.0 + it / 100_000.0 to 5.0 }
+
+        val response = client.end(reservation, tripWithRoute(100, route), jan.token)
+
+        assertEquals(HttpStatusCode.Created, response.status)
+        val tripId = Json.parseToJsonElement(response.bodyAsText()).jsonObject["trip"]!!.jsonObject["id"]!!.jsonPrimitive.int
+        assertEquals(route.map { (lat, lon) -> RoutePoint(lat, lon) }, TripRepository(TestDatabase.dataSource).route(tripId))
+    }
 }

@@ -32,6 +32,7 @@ import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -61,11 +62,20 @@ internal object TripStarts : Table("trip_starts") {
     override val primaryKey = PrimaryKey(reservationId)
 }
 
+// The route of a trip, one row per point; position keeps the driving order. Deleting the trip takes its route along.
+internal object TripRoutePoints : Table("trip_route_points") {
+    val tripId = integer("trip_id").references(Trips.id, onDelete = ReferenceOption.CASCADE)
+    val position = integer("position")
+    val latitude = double("latitude")
+    val longitude = double("longitude")
+    override val primaryKey = PrimaryKey(tripId, position)
+}
+
 // Also used by the reservations, which look for a started trip (trip_starts) before they cancel.
 internal fun Database.createTrips() {
     createReservations() // trips reference reservations
     transaction(this) {
-        SchemaUtils.create(Trips, TripStarts)
+        SchemaUtils.create(Trips, TripStarts, TripRoutePoints)
         // SchemaUtils.create leaves an older table alone, so add the columns added later.
         exec("ALTER TABLE trips ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS duration_minutes INTEGER")
         // Reservations from before they had a status: the ones with a trip are completed. A new trip completes its reservation itself.
@@ -105,12 +115,12 @@ class TripRepository(dataSource: DataSource) {
 
     /**
      * Saves the trip, completes the reservation, raises the car's mileage (capped at MAX_MILEAGE) and adds the points to the renter in one transaction,
-     * so there are never points without a trip. Returns the trip and the renter's new total, or null when the reservation already has a trip.
+     * so there are never points without a trip. The route is saved with the trip, in the order given. Returns the trip and the renter's new total, or null when the reservation already has a trip.
      * With endedAt the trip must have been started: its duration runs from the start to endedAt. Without it the trip must not have been started.
      * null also means one of those two was not the case, or that the reservation is cancelled.
      * shortcut: a reservation deleted just before the insert also gives null, so the route answers 409 instead of 404.
      */
-    fun record(reservationId: Int, userId: Int, distanceKm: Int, score: Int, points: Int, endedAt: OffsetDateTime? = null): Pair<Trip, Int>? = try {
+    fun record(reservationId: Int, userId: Int, distanceKm: Int, score: Int, points: Int, endedAt: OffsetDateTime? = null, route: List<RoutePoint> = emptyList()): Pair<Trip, Int>? = try {
         transaction(db) {
             if (!lockReserved(reservationId)) return@transaction null
             val start = TripStarts.selectAll().where { TripStarts.reservationId eq reservationId }.singleOrNull()?.get(TripStarts.startedAt)
@@ -128,6 +138,14 @@ class TripRepository(dataSource: DataSource) {
             if (inserted.insertedCount == 0) {
                 null
             } else {
+                val tripId = inserted[Trips.id]
+                // One batched statement for all points, not one round trip per point.
+                TripRoutePoints.batchInsert(route.withIndex(), shouldReturnGeneratedValues = false) { (index, point) ->
+                    this[TripRoutePoints.tripId] = tripId
+                    this[TripRoutePoints.position] = index
+                    this[TripRoutePoints.latitude] = point.latitude
+                    this[TripRoutePoints.longitude] = point.longitude
+                }
                 Reservations.update({ Reservations.id eq reservationId }) { it[status] = ReservationStatus.COMPLETED.name }
                 // An increment in the statement itself, so a trip never overwrites a mileage that changed meanwhile.
                 val carId = Reservations.select(Reservations.carId).where { Reservations.id eq reservationId }.single()[Reservations.carId]
@@ -135,11 +153,18 @@ class TripRepository(dataSource: DataSource) {
                 Cars.update({ Cars.id eq carId }) { it[mileage] = CustomFunction("LEAST", IntegerColumnType(), mileage + distanceKm, intLiteral(MAX_MILEAGE)) }
                 Users.update({ Users.id eq userId }) { it[bonusPoints] = bonusPoints + points }
                 val total = Users.selectAll().where { Users.id eq userId }.single()[Users.bonusPoints]
-                Trip(inserted[Trips.id], reservationId, distanceKm, score, startedAt?.toInstant()?.toString(), minutes) to total
+                Trip(tripId, reservationId, distanceKm, score, startedAt?.toInstant()?.toString(), minutes, route) to total
             }
         }
     } catch (e: ExposedSQLException) {
         if (e.sqlState == FOREIGN_KEY_VIOLATION) null else throw e
+    }
+
+    // The route of a trip in driving order, empty for an unknown trip or one without points.
+    fun route(tripId: Int): List<RoutePoint> = transaction(db) {
+        TripRoutePoints.selectAll().where { TripRoutePoints.tripId eq tripId }
+            .orderBy(TripRoutePoints.position to SortOrder.ASC)
+            .map { RoutePoint(it[TripRoutePoints.latitude], it[TripRoutePoints.longitude]) }
     }
 
     // One joined query. Pass the renter (the logged-in user's own trips) or the car (the trips of a car), or both.
