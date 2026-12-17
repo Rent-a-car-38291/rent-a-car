@@ -52,6 +52,9 @@ internal object Trips : Table("trips") {
     // Only set for a trip that was started and ended; null for one sent in one call.
     val startedAt = timestampWithTimeZone("started_at").nullable()
     val durationMinutes = integer("duration_minutes").nullable()
+    // As measured by the app; null for a trip recorded before they were stored.
+    val hardAccelerations = integer("hard_accelerations").nullable()
+    val hardBrakes = integer("hard_brakes").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -78,6 +81,7 @@ internal fun Database.createTrips() {
         SchemaUtils.create(Trips, TripStarts, TripRoutePoints)
         // SchemaUtils.create leaves an older table alone, so add the columns added later.
         exec("ALTER TABLE trips ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS duration_minutes INTEGER")
+        exec("ALTER TABLE trips ADD COLUMN IF NOT EXISTS hard_accelerations INTEGER, ADD COLUMN IF NOT EXISTS hard_brakes INTEGER")
         // Reservations from before they had a status: the ones with a trip are completed. A new trip completes its reservation itself.
         exec("UPDATE reservations SET status = 'COMPLETED' WHERE status = 'RESERVED' AND id IN (SELECT reservation_id FROM trips)")
     }
@@ -115,12 +119,13 @@ class TripRepository(dataSource: DataSource) {
 
     /**
      * Saves the trip, completes the reservation, raises the car's mileage (capped at MAX_MILEAGE) and adds the points to the renter in one transaction,
-     * so there are never points without a trip. The route is saved with the trip, in the order given. Returns the trip and the renter's new total, or null when the reservation already has a trip.
+     * so there are never points without a trip. The route and the hard accelerations and brakes (null: not measured) are saved with the trip. Returns the trip and the renter's new total, or null when the reservation already has a trip.
      * With endedAt the trip must have been started: its duration runs from the start to endedAt. Without it the trip must not have been started.
      * null also means one of those two was not the case, or that the reservation is cancelled.
      * shortcut: a reservation deleted just before the insert also gives null, so the route answers 409 instead of 404.
      */
-    fun record(reservationId: Int, userId: Int, distanceKm: Int, score: Int, points: Int, endedAt: OffsetDateTime? = null, route: List<RoutePoint> = emptyList()): Pair<Trip, Int>? = try {
+    fun record(reservationId: Int, userId: Int, distanceKm: Int, score: Int, points: Int, endedAt: OffsetDateTime? = null, route: List<RoutePoint> = emptyList(),
+               hardAccelerations: Int? = null, hardBrakes: Int? = null): Pair<Trip, Int>? = try {
         transaction(db) {
             if (!lockReserved(reservationId)) return@transaction null
             val start = TripStarts.selectAll().where { TripStarts.reservationId eq reservationId }.singleOrNull()?.get(TripStarts.startedAt)
@@ -134,6 +139,8 @@ class TripRepository(dataSource: DataSource) {
                 it[Trips.score] = score
                 it[Trips.startedAt] = startedAt
                 it[durationMinutes] = minutes
+                it[Trips.hardAccelerations] = hardAccelerations
+                it[Trips.hardBrakes] = hardBrakes
             }
             if (inserted.insertedCount == 0) {
                 null
@@ -153,11 +160,22 @@ class TripRepository(dataSource: DataSource) {
                 Cars.update({ Cars.id eq carId }) { it[mileage] = CustomFunction("LEAST", IntegerColumnType(), mileage + distanceKm, intLiteral(MAX_MILEAGE)) }
                 Users.update({ Users.id eq userId }) { it[bonusPoints] = bonusPoints + points }
                 val total = Users.selectAll().where { Users.id eq userId }.single()[Users.bonusPoints]
-                Trip(tripId, reservationId, distanceKm, score, startedAt?.toInstant()?.toString(), minutes, route) to total
+                Trip(tripId, reservationId, distanceKm, score, hardAccelerations, hardBrakes, startedAt?.toInstant()?.toString(), minutes, route) to total
             }
         }
     } catch (e: ExposedSQLException) {
         if (e.sqlState == FOREIGN_KEY_VIOLATION) null else throw e
+    }
+
+    // One trip with its reservation and route, and the renter it belongs to (for the access check); null for an unknown trip.
+    // pointsAwarded is calculated again from the distance and the score, the same rule that awarded them.
+    fun find(tripId: Int): Pair<TripDetail, Int>? = transaction(db) {
+        val row = (Trips innerJoin Reservations).selectAll().where { Trips.id eq tripId }.singleOrNull() ?: return@transaction null
+        val distanceKm = row[Trips.distanceKm]
+        val score = row[Trips.score]
+        TripDetail(row[Trips.id], row[Trips.reservationId], row[Reservations.carId], row[Reservations.date].toString(),
+            Daypart.valueOf(row[Reservations.daypart]), distanceKm, score, row[Trips.hardAccelerations], row[Trips.hardBrakes],
+            row[Trips.startedAt]?.toInstant()?.toString(), row[Trips.durationMinutes], bonusPoints(distanceKm, score), route(tripId)) to row[Reservations.userId]
     }
 
     // The route of a trip in driving order, empty for an unknown trip or one without points.

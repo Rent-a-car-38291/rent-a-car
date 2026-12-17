@@ -1,5 +1,6 @@
 package com.example.trips
 
+import com.example.reservations.Daypart
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -18,9 +19,21 @@ data class RoutePoint(val latitude: Double, val longitude: Double)
 
 internal fun RoutePoint.isValid() = latitude in -90.0..90.0 && longitude in -180.0..180.0
 
+// hardAccelerations and hardBrakes are null for a trip recorded before they were stored.
 // route is in driving order, empty when the app sent none.
 @Serializable
-data class Trip(val id: Int, val reservationId: Int, val distanceKm: Int, val score: Int, val startedAt: String?, val durationMinutes: Int?, val route: List<RoutePoint>)
+data class Trip(
+    val id: Int, val reservationId: Int, val distanceKm: Int, val score: Int, val hardAccelerations: Int?, val hardBrakes: Int?,
+    val startedAt: String?, val durationMinutes: Int?, val route: List<RoutePoint>,
+)
+
+// One trip opened again (GET /trips/{id}): the trip, when and with which car it was driven, and the points it earned.
+@Serializable
+data class TripDetail(
+    val id: Int, val reservationId: Int, val carId: Int, val date: String, val daypart: Daypart, val distanceKm: Int, val score: Int,
+    val hardAccelerations: Int?, val hardBrakes: Int?, val startedAt: String?, val durationMinutes: Int?, val pointsAwarded: Int,
+    val route: List<RoutePoint>,
+)
 
 // startedAt is when the renter started the trip, an ISO instant; both are null for a trip sent in one call.
 @Serializable
