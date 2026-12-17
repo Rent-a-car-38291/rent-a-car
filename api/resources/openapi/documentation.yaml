@@ -11,7 +11,7 @@ paths:
     get:
       tags: [Cars]
       summary: List cars
-      description: The filters can be combined, and any invalid value gives 400. sort orders by rate, range (km on a full tank or battery) or costPerKm (energy cost per km at the standard prices), with a leading - for descending; equal values keep the fleet order. With a location (lat and lon) the cars are sorted nearest first and sort is only validated. With date and daypart only the cars that are free then are listed (not reserved, not in Maintenance). Every car has an averageRating (null without ratings), calculated for all cars in one query.
+      description: The filters can be combined, and any invalid value gives 400. sort orders by rate, range (km on a full tank or battery) or costPerKm (energy cost per km at the standard prices), with a leading - for descending; equal values keep the fleet order. With a location (lat and lon) the cars are sorted nearest first and sort is only validated. With date and daypart only the cars that are free then are listed (not reserved, not in Maintenance). Every car has an averageRating (null without ratings), calculated for all cars in one query, and a photoUrl with the url of its first photo (null without photos), for the cars on the page in one query.
       parameters:
         - { name: date, in: query, description: "ISO date, today or later. Together with daypart", schema: { type: string, format: date, example: "2026-10-12" } }
         - { name: daypart, in: query, description: Together with date, schema: { type: string, enum: [MORNING, AFTERNOON, EVENING] } }
@@ -263,6 +263,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /cars/{id}/images/{name}:
+    delete:
+      tags: [Cars]
+      summary: Delete a photo of a car
+      description: |
+        The same people who may add a photo: the owner, or a member of the organization for an organization car. The photo is named like in its url: for "/images/3f2b9c1e.jpg" in the images of GET /cars/{id}, the name is "3f2b9c1e.jpg".
+        The photo is removed from the car and its file is deleted, so its url answers 404 from then on. This frees a place for a new photo (at most 10 per car).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - { name: name, in: path, required: true, description: "The photo's file name, the last part of its url", schema: { type: string, example: 3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg } }
+      responses:
+        "204":
+          description: Photo deleted
+        "400":
+          description: Non-numeric id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not your car, or an organization car and you are not a member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown car, or the car has no photo with this name (also when the photo is on another car)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /images/{name}:
     get:
       tags: [Cars]
@@ -350,7 +389,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Reservation"
+                  $ref: "#/components/schemas/ReservationListItem"
         "400":
           description: An unknown status, a limit outside 1-100, a negative offset or a non-numeric value
           content:
@@ -412,6 +451,7 @@ paths:
       description: |
         Only the renter of the reservation, once per reservation, and not before the date of the reservation. The app sends what it measured; the server calculates the score and the points.
         The score is 100 minus 5 for every hard acceleration or hard brake per 100 km, never below 0. The points are distanceKm * score / 100, rounded down, and are added to the renter's bonusPoints.
+        The optional route (the measured positions, for the map) is stored with the trip and returned in the response. It does not change the score, the points or the distance.
       security:
         - bearerAuth: []
       parameters:
@@ -430,7 +470,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TripResponse"
         "400":
-          description: Non-numeric id, a missing or non-integer field, a negative number, 0 km, or more than 10000 km
+          description: Non-numeric id, a missing or non-integer field, a negative number, 0 km, more than 10000 km, a route point outside -90..90 latitude or -180..180 longitude, or more than 10000 route points
           content:
             application/json:
               schema:
@@ -529,7 +569,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TripResponse"
         "400":
-          description: Non-numeric id, a missing or non-integer field, a negative number, 0 km, or more than 10000 km. The trip stays started, so the app can send it again.
+          description: Non-numeric id, or an invalid body like for POST /reservations/{id}/trip (including the route). The trip stays started, so the app can send it again.
           content:
             application/json:
               schema:
@@ -590,6 +630,48 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /trips/{id}:
+    get:
+      tags: [Trips]
+      summary: One of your trips, with its route
+      description: |
+        A finished trip opened again, for example from the trip history: the numbers, when and with which car, the points it earned and the route.
+        Only the renter who drove it may open it, because the route shows where they drove. pointsAwarded follows the same rule as when the trip was recorded (distanceKm * score / 100, rounded down).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: The trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripDetail"
+        "400":
+          description: Non-numeric id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Someone else's trip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown trip (a started trip that has not ended is not a trip yet)
           content:
             application/json:
               schema:
@@ -1055,6 +1137,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /accounts/me/organizations:
+    get:
+      tags: [Organizations]
+      summary: Your organizations
+      description: The organizations the logged-in user belongs to, each with that user's role, sorted by name (ignoring case).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: The organizations, an empty list when there are none
+          headers:
+            X-Total-Count:
+              $ref: "#/components/headers/TotalCount"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrganizationWithRole"
+        "400":
+          description: A limit outside 1-100, a negative offset or a non-numeric value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing, invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /logout:
     post:
       tags: [Accounts]
@@ -1407,7 +1523,7 @@ paths:
     get:
       tags: [Organizations]
       summary: The cars of the organization
-      description: "The organization's cars in car order, each like in GET /cars (with its `averageRating`, null without ratings) plus `serviceDue`, true when more than 15000 km have passed since the last service, which GET /cars leaves out. Every member may read it."
+      description: "The organization's cars in car order, each like in GET /cars (with its `averageRating`, null without ratings, and `photoUrl`, its first photo or null) plus `serviceDue`, true when more than 15000 km have passed since the last service, which GET /cars leaves out. Every member may read it."
       security:
         - bearerAuth: []
       parameters:
@@ -1676,6 +1792,7 @@ components:
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
         averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
+        photoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The url of the car's first (oldest) photo, served by GET /images/{name}; null when it has no photo. Only in GET /cars and GET /organizations/{id}/cars (GET /cars/{id} lists them all in images)" }
     BEVCar:
       type: object
       required: [type, id, ownerId, brand, licensePlate, mileage, status, rate, location, doors, bodyStyle, modelYear, power, transmission, color, batteryCapacityKwh, consumptionKwhPer100Km, purchasePrice, insurancePerYear, roadTaxPerYear, maintenancePerYear]
@@ -1704,6 +1821,7 @@ components:
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
         averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
+        photoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The url of the car's first (oldest) photo, served by GET /images/{name}; null when it has no photo. Only in GET /cars and GET /organizations/{id}/cars (GET /cars/{id} lists them all in images)" }
     FCEVCar:
       type: object
       required: [type, id, ownerId, brand, licensePlate, mileage, status, rate, location, doors, bodyStyle, modelYear, power, transmission, color, tankCapacityKg, consumptionKgPer100Km, purchasePrice, insurancePerYear, roadTaxPerYear, maintenancePerYear]
@@ -1732,6 +1850,7 @@ components:
         roadTaxPerYear: { type: number, example: 120.0, description: EUR }
         maintenancePerYear: { type: number, example: 450.0, description: EUR }
         averageRating: { type: number, nullable: true, example: 4.3, description: "Average of the ratings, one decimal, null without ratings. Only in GET /cars, GET /cars/{id} and GET /organizations/{id}/cars" }
+        photoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The url of the car's first (oldest) photo, served by GET /images/{name}; null when it has no photo. Only in GET /cars and GET /organizations/{id}/cars (GET /cars/{id} lists them all in images)" }
     CostPerKm:
       type: object
       required: [carId, costPerKm, currency]
@@ -1797,6 +1916,13 @@ components:
       properties:
         id: { type: integer, example: 1 }
         name: { type: string, example: Rent Co }
+    OrganizationWithRole:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Rent Co }
+        role: { type: string, enum: [ADMIN, MEMBER], description: The logged-in user's role in this organization }
     InviteResponse:
       type: object
       required: [code]
@@ -1849,6 +1975,17 @@ components:
         date: { type: string, format: date, example: "2026-10-12" }
         daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
         status: { type: string, enum: [RESERVED, COMPLETED, CANCELLED], description: A new reservation is RESERVED; recording the trip makes it COMPLETED; cancelling makes it CANCELLED }
+    ReservationListItem:
+      description: A reservation with its car's brand and first photo, so a list can show the car without another call
+      allOf:
+        - $ref: "#/components/schemas/Reservation"
+        - $ref: "#/components/schemas/CarSummary"
+    CarSummary:
+      type: object
+      required: [carBrand, carPhotoUrl]
+      properties:
+        carBrand: { type: string, example: Tesla Model 3 }
+        carPhotoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The car's first (oldest) photo, served by GET /images/{name}; null when the car has no photo" }
     TripRequest:
       type: object
       required: [distanceKm, hardAccelerations, hardBrakes]
@@ -1856,16 +1993,33 @@ components:
         distanceKm: { type: integer, minimum: 1, maximum: 10000, example: 100 }
         hardAccelerations: { type: integer, minimum: 0, example: 2 }
         hardBrakes: { type: integer, minimum: 0, example: 3 }
+        route:
+          type: array
+          maxItems: 10000
+          description: The measured positions in driving order, for the map. Optional; leave it out or send an empty list when there are none.
+          items: { $ref: "#/components/schemas/RoutePoint" }
+    RoutePoint:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90, example: 52.3676 }
+        longitude: { type: number, minimum: -180, maximum: 180, example: 4.9041 }
     Trip:
       type: object
-      required: [id, reservationId, distanceKm, score, startedAt, durationMinutes]
+      required: [id, reservationId, distanceKm, score, hardAccelerations, hardBrakes, startedAt, durationMinutes, route]
       properties:
         id: { type: integer, example: 1 }
         reservationId: { type: integer, example: 1 }
         distanceKm: { type: integer, example: 100 }
         score: { type: integer, minimum: 0, maximum: 100, example: 75 }
+        hardAccelerations: { type: integer, nullable: true, example: 2, description: As sent by the app; null for a trip recorded before they were stored }
+        hardBrakes: { type: integer, nullable: true, example: 3, description: As sent by the app; null for a trip recorded before they were stored }
         startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z", description: When the trip was started, null for a trip sent in one call }
         durationMinutes: { type: integer, nullable: true, example: 95, description: Whole minutes from start to end (rounded up), null for a trip sent in one call }
+        route:
+          type: array
+          description: The route as it was sent, in driving order; empty when the app sent none
+          items: { $ref: "#/components/schemas/RoutePoint" }
     StartTripResponse:
       type: object
       required: [reservationId, startedAt]
@@ -1880,8 +2034,23 @@ components:
         pointsAwarded: { type: integer, example: 75, description: Points this trip earned }
         bonusPoints: { type: integer, example: 75, description: The renter's total after this trip }
     TripHistoryItem:
+      allOf:
+        - type: object
+          required: [id, reservationId, carId, date, daypart, distanceKm, score, startedAt, durationMinutes]
+          properties:
+            id: { type: integer, example: 1 }
+            reservationId: { type: integer, example: 4 }
+            carId: { type: integer, example: 3 }
+            date: { type: string, format: date, example: "2026-10-12" }
+            daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
+            distanceKm: { type: integer, example: 100 }
+            score: { type: integer, minimum: 0, maximum: 100, example: 75 }
+            startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z" }
+            durationMinutes: { type: integer, nullable: true, example: 95 }
+        - $ref: "#/components/schemas/CarSummary"
+    TripDetail:
       type: object
-      required: [id, reservationId, carId, date, daypart, distanceKm, score, startedAt, durationMinutes]
+      required: [id, reservationId, carId, date, daypart, distanceKm, score, hardAccelerations, hardBrakes, startedAt, durationMinutes, pointsAwarded, route]
       properties:
         id: { type: integer, example: 1 }
         reservationId: { type: integer, example: 4 }
@@ -1890,8 +2059,15 @@ components:
         daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
         distanceKm: { type: integer, example: 100 }
         score: { type: integer, minimum: 0, maximum: 100, example: 75 }
-        startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z" }
-        durationMinutes: { type: integer, nullable: true, example: 95 }
+        hardAccelerations: { type: integer, nullable: true, example: 2, description: Null for a trip recorded before they were stored }
+        hardBrakes: { type: integer, nullable: true, example: 3, description: Null for a trip recorded before they were stored }
+        startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z", description: Null for a trip sent in one call }
+        durationMinutes: { type: integer, nullable: true, example: 95, description: Null for a trip sent in one call }
+        pointsAwarded: { type: integer, example: 75, description: Points this trip earned }
+        route:
+          type: array
+          description: In driving order; empty when the app sent none
+          items: { $ref: "#/components/schemas/RoutePoint" }
     LeaderboardEntry:
       type: object
       required: [name, bonusPoints]

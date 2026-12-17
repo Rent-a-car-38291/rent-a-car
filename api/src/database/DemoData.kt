@@ -123,7 +123,8 @@ private fun finishedTrip(
     val hardAccelerations = random.nextInt(events + 1)
     val score = calculateScore(distanceKm, hardAccelerations, events - hardAccelerations)
     trips.start(reservation.id, startedAt) ?: return
-    trips.record(reservation.id, renter.id, distanceKm, score, bonusPoints(distanceKm, score), endedAt) ?: return
+    trips.record(reservation.id, renter.id, distanceKm, score, bonusPoints(distanceKm, score), endedAt,
+        hardAccelerations = hardAccelerations, hardBrakes = events - hardAccelerations) ?: return
     if (random.nextInt(4) != 0) {
         val stars = if (score >= 80) random.nextInt(4, 6) else random.nextInt(2, 5)
         ratings.rate(reservation, stars, COMMENTS.random(random))

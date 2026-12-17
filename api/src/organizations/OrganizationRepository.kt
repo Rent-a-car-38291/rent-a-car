@@ -75,6 +75,15 @@ class OrganizationRepository(dataSource: DataSource) {
         Organization(id, name)
     }
 
+    // By lower-cased name, so the order doesn't depend on the database's collation putting capitals first,
+    // then by id, so two organizations with the same name keep a fixed order.
+    fun forUser(userId: Int): List<OrganizationWithRole> = transaction(db) {
+        (Organizations innerJoin Memberships).selectAll()
+            .where { Memberships.userId eq userId }
+            .orderBy(Organizations.name.lowerCase() to SortOrder.ASC, Organizations.id to SortOrder.ASC)
+            .map { OrganizationWithRole(it[Organizations.id], it[Organizations.name], Role.valueOf(it[Memberships.role])) }
+    }
+
     fun exists(id: Int): Boolean = transaction(db) { !Organizations.selectAll().where { Organizations.id eq id }.empty() }
 
     // A random UUID comes from SecureRandom, so the code can't be guessed (same as login tokens).
