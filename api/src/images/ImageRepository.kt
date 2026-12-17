@@ -8,6 +8,7 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.wrapAsExpression
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -74,6 +75,14 @@ class ImageRepository(dataSource: DataSource, private val directory: Path) {
             Files.deleteIfExists(file)
             if (e.sqlState == FOREIGN_KEY_VIOLATION) null else throw e
         }
+    }
+
+    // The first photo of each of these cars in one query, by car id. A car without photos (or an unknown id) is not in the map.
+    fun firstPhotoUrls(carIds: Collection<Int>): Map<Int, String> = transaction(db) {
+        if (carIds.isEmpty()) return@transaction emptyMap()
+        val photo = firstPhotoUrl(Cars.id)
+        Cars.select(Cars.id, photo).where { Cars.id inList carIds }
+            .mapNotNull { row -> row[photo]?.let { row[Cars.id] to it } }.toMap()
     }
 
     fun forCar(carId: Int): List<Image> = transaction(db) { Images.selectAll().where { Images.carId eq carId }.orderBy(Images.id).map { it.toImage() } }
