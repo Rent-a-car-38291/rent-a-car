@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.tooling.preview.Preview
 import com.avans.rentacar.account.LogInScreen
 import com.avans.rentacar.account.RegisterScreen
@@ -16,6 +18,7 @@ import com.avans.rentacar.api.Page
 import com.avans.rentacar.api.rememberTokenStore
 import com.avans.rentacar.cars.Car
 import com.avans.rentacar.cars.CarQuery
+import com.avans.rentacar.detail.CarDetailScreen
 import com.avans.rentacar.search.CarSearchScreen
 import com.avans.rentacar.components.AppShell
 import com.avans.rentacar.components.Destination
@@ -46,7 +49,9 @@ sealed interface Screen {
     data object CarSearch : Screen
     data object CreateAccount : Screen
     data object LogIn : Screen
-    data class CarDetail(val id: Int) : Screen
+    /** [back] is where "Back" goes: Welcome or Car search. */
+    data class CarDetail(val id: Int, val back: Screen) : Screen
+    data class Reserve(val car: CarDetail) : Screen
 }
 
 /** Where the intro goes: logged in straight to Car search, otherwise Welcome. */
@@ -71,6 +76,9 @@ fun App() {
     // Checked while the intro plays; the intro waits at most 2 seconds more for a slow server.
     val loginCheck = remember { scope.async { api.checkLogin() } }
     val loggedIn = { loginNotice = null; screen = Screen.CarSearch }
+    // Kept here so Car search is the same after a car was opened and Back is pressed.
+    var carQuery by remember { mutableStateOf(CarQuery()) }
+    val carGrid = rememberLazyGridState()
     // Welcome's cars and count; it shows without them when the server can't be reached.
     var welcomeCars by remember { mutableStateOf<Page<Car>?>(null) }
     LaunchedEffect(api) {
@@ -90,22 +98,35 @@ fun App() {
             WelcomeScreen(
                 cars = welcomeCars?.items.orEmpty(),
                 total = welcomeCars?.total,
-                onCar = { screen = Screen.CarDetail(it) },
+                onCar = { screen = Screen.CarDetail(it, Screen.Welcome) },
                 onBrowse = { screen = Screen.CarSearch },
                 onCreateAccount = { screen = Screen.CreateAccount },
                 onLogIn = { screen = Screen.LogIn },
             )
         }
-        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, onCar = { screen = Screen.CarDetail(it) }, onBack = toWelcome.takeIf { api.token == null }, onLogIn = { screen = Screen.LogIn }) }
+        Screen.CarSearch -> AcidTheme(mode) { CarSearch(api, mode, { mode = it }, carQuery, { carQuery = it }, carGrid, onCar = { screen = Screen.CarDetail(it, Screen.CarSearch) }, onBack = toWelcome.takeIf { api.token == null }, onLogIn = { screen = Screen.LogIn }) }
         Screen.CreateAccount -> AcidTheme(mode) { RegisterScreen(api, loggedIn, onLogIn = { screen = Screen.LogIn }, onBack = toWelcome) }
         Screen.LogIn -> AcidTheme(mode) { LogInScreen(api, loginNotice, loggedIn, onCreateAccount = { screen = Screen.CreateAccount }, onBack = toWelcome) }
-        is Screen.CarDetail -> AcidTheme(mode) { PlaceholderScreen("car ${s.id}", "The car's details come here.", toWelcome) }
+        is Screen.CarDetail -> AcidTheme(mode) {
+            CarDetailScreen(api, s.id, onBack = { screen = s.back }, onReserve = { screen = if (api.token != null) Screen.Reserve(s) else Screen.LogIn })
+        }
+        is Screen.Reserve -> AcidTheme(mode) { PlaceholderScreen("reserve", "Reserving car ${s.car.id} comes here.", { screen = s.car }) }
     }
 }
 
 /** Car search, and the fleet report under account. Until they are built, the other tabs show the component gallery. */
 @Composable
-private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Unit, onCar: (Int) -> Unit, onBack: (() -> Unit)?, onLogIn: () -> Unit) {
+private fun CarSearch(
+    api: Api,
+    mode: ThemeMode,
+    onModeChange: (ThemeMode) -> Unit,
+    query: CarQuery,
+    onQuery: (CarQuery) -> Unit,
+    grid: LazyGridState,
+    onCar: (Int) -> Unit,
+    onBack: (() -> Unit)?,
+    onLogIn: () -> Unit,
+) {
     var tab by remember { mutableStateOf("find") }
     AppShell(
         destinations = Destinations,
@@ -114,7 +135,7 @@ private fun CarSearch(api: Api, mode: ThemeMode, onModeChange: (ThemeMode) -> Un
         sidebarFooter = { StatTile("bonus points", "1,240") },
     ) {
         when (tab) {
-            "find" -> CarSearchScreen(api, onCar, onBack)
+            "find" -> CarSearchScreen(api, query, onQuery, grid, onCar, onBack)
             "account" -> OrganizationsStub(api, onLogIn)
             else -> ComponentGallery(mode, onModeChange)
         }

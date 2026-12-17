@@ -1,7 +1,6 @@
 package com.avans.rentacar.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -50,7 +48,7 @@ import com.avans.rentacar.cars.Sort
 import com.avans.rentacar.cars.Transmissions
 import com.avans.rentacar.cars.summary
 import com.avans.rentacar.components.AcidChip
-import com.avans.rentacar.components.AcidTextField
+import com.avans.rentacar.components.ErrorBanner
 import com.avans.rentacar.components.OutlineCard
 import com.avans.rentacar.components.PrimaryButton
 import com.avans.rentacar.components.SecondaryButton
@@ -75,8 +73,7 @@ private val FilterColumnBreakpoint = 720.dp
  * while scrolling. [onBack] adds a back button (to Welcome for a visitor).
  */
 @Composable
-fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null) {
-    var query by remember { mutableStateOf(CarQuery()) }
+fun CarSearchScreen(api: Api, query: CarQuery, onQuery: (CarQuery) -> Unit, grid: LazyGridState, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null) {
     var cars by remember { mutableStateOf(emptyList<Car>()) }
     var total by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
@@ -84,7 +81,6 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
     var attempt by remember { mutableIntStateOf(0) }
     var filtersOpen by remember { mutableStateOf(false) }
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    val grid = rememberLazyGridState()
 
     LaunchedEffect(query, attempt) {
         loading = true
@@ -122,7 +118,7 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
                 Column(
                     Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) { Filters(query) { query = it } }
+                ) { Filters(query) { onQuery(it) } }
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(240.dp),
@@ -133,15 +129,15 @@ fun CarSearchScreen(api: Api, onCar: (Int) -> Unit, onBack: (() -> Unit)? = null
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 full { Header(onBack) }
-                full { FreeOn(query, today) { query = it } }
+                full { FreeOn(query, today) { onQuery(it) } }
                 full { CountLine(query, today, cars.size, total, loading, error != null, wide, filtersOpen) { filtersOpen = !filtersOpen } }
                 if (!wide && filtersOpen) full {
-                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { Filters(query) { query = it } }
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { Filters(query) { onQuery(it) } }
                 }
                 error?.let { e -> full { ErrorBanner(e, api, retry) } }
                 when {
                     loading && cars.isEmpty() -> items(4) { SkeletonCard() }
-                    !loading && error == null && cars.isEmpty() -> full { Empty(query) { query = query.cleared() } }
+                    !loading && error == null && cars.isEmpty() -> full { Empty(query) { onQuery(query.cleared()) } }
                     else -> items(cars, key = { it.id }) { SearchCarCard(it) { onCar(it.id) } }
                 }
                 if (loading && cars.isNotEmpty()) full {
@@ -290,28 +286,5 @@ private fun Empty(query: CarQuery, onClear: () -> Unit) {
     Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("No cars match these filters.", style = AcidTheme.type.body)
         if (query.filterCount > 0 || query.date != null) SecondaryButton("Clear filters", onClear)
-    }
-}
-
-/**
- * The server's message with "Try again". When the server didn't answer at all, also its address,
- * so a phone can point at the computer that runs the API.
- */
-@Composable
-fun ErrorBanner(error: ApiError, api: Api, onRetry: () -> Unit) {
-    val c = AcidTheme.colors
-    // shortcut: the address only lives until the app closes; keep it on the device if people need it more often
-    var address by remember { mutableStateOf(api.baseUrl) }
-    Column(
-        Modifier.fillMaxWidth().border(2.dp, c.error, AcidShapes.card).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("! ${error.message}", style = AcidTheme.type.body, color = c.fg)
-        if (error.unreachable) AcidTextField(address, { address = it }, "server address", placeholder = "http://192.168.1.20:8080")
-        Spacer(Modifier.height(4.dp))
-        PrimaryButton("Try again", {
-            api.baseUrl = address.trim().trimEnd('/')
-            onRetry()
-        })
     }
 }
