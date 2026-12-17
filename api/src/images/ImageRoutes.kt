@@ -66,6 +66,20 @@ fun Application.configureImages(cars: CarRepository, organizations: Organization
                     }
                 }
             }
+
+            // The same people who may add a photo may delete one. The photo is named like in its url (/images/{name}), which is
+            // what GET /cars/{id} lists. 404 for a photo that is not on this car.
+            delete("/cars/{id}/images/{name}") {
+                val id = call.parameters["id"]?.toIntOrNull()
+                val car = id?.let(cars::findCar)
+                when {
+                    id == null -> call.respond(HttpStatusCode.BadRequest)
+                    car == null -> call.respond(HttpStatusCode.NotFound)
+                    !canManage(call.principal<User>()!!, car, organizations) -> call.respond(HttpStatusCode.Forbidden)
+                    images.delete(id, call.parameters["name"].orEmpty()) -> call.respond(HttpStatusCode.NoContent)
+                    else -> call.respond(HttpStatusCode.NotFound)
+                }
+            }
         }
     }
 }

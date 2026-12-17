@@ -60,11 +60,17 @@ fun Application.configureCars(
             }
             call.setTotalCount(cars.size)
             val pageOfCars = cars.page(paging)
-            if (ratings == null) {
+            if (ratings == null && images == null) {
                 call.respond(pageOfCars)
             } else {
-                val averages = ratings.averages() // one query for all cars
-                call.respond(JsonArray(pageOfCars.map { it.toJson(mapOf("averageRating" to JsonPrimitive(averages[it.id]))) }))
+                val averages = ratings?.averages().orEmpty() // one query for all cars
+                val photos = images?.firstPhotoUrls(pageOfCars.map { it.id }).orEmpty() // one query for the cars on this page
+                call.respond(JsonArray(pageOfCars.map { car ->
+                    car.toJson(buildMap {
+                        if (ratings != null) put("averageRating", JsonPrimitive(averages[car.id]))
+                        if (images != null) put("photoUrl", JsonPrimitive(photos[car.id]))
+                    })
+                }))
             }
         }
 
@@ -142,10 +148,13 @@ fun Application.configureCars(
                         val cars = repository.carsOfOrganization(id)
                         call.setTotalCount(cars.size)
                         val averages = ratings?.averages().orEmpty() // one query for all cars
-                        call.respond(JsonArray(cars.page(paging).map { car ->
+                        val pageOfCars = cars.page(paging)
+                        val photos = images?.firstPhotoUrls(pageOfCars.map { it.id }).orEmpty()
+                        call.respond(JsonArray(pageOfCars.map { car ->
                             car.toJson(buildMap {
                                 put("serviceDue", JsonPrimitive(car.serviceDue))
                                 if (ratings != null) put("averageRating", JsonPrimitive(averages[car.id]))
+                                if (images != null) put("photoUrl", JsonPrimitive(photos[car.id]))
                             })
                         }))
                     }

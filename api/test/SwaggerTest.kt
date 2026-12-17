@@ -19,10 +19,14 @@ class SwaggerTest {
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/accounts/{id}:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/accounts/me:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/cars/{id}:"))
+        assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/cars/{id}/images/{name}:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/invites/{code}/accept:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/organizations:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/organizations/{id}/members:"))
         assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/organizations/{id}/cars:"))
+        assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("RoutePoint:"))
+        assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("/trips/{id}:"))
+        assertTrue(client.get("/swagger/documentation.yaml").bodyAsText().contains("CarSummary:"))
     }
 
     // Swagger UI shows nothing when the file is not valid YAML, and the text checks above would not notice.
