@@ -4,6 +4,7 @@ import com.avans.rentacar.cars.Car
 import com.avans.rentacar.defaultServerUrl
 import com.avans.rentacar.cars.CarQuery
 import com.avans.rentacar.organizations.ReportRow
+import com.avans.rentacar.cars.CompareResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.api.createClientPlugin
@@ -110,6 +111,12 @@ class Api(
         return Page(cars, response.headers["X-Total-Count"]?.toIntOrNull() ?: cars.size)
     }
 
+    /** The cost and CO2 of [distanceKm] per car type (GET /cars/compare). */
+    suspend fun compare(distanceKm: Double): CompareResponse {
+        val response = send { client.get("$baseUrl/cars/compare") { parameter("distanceKm", distanceKm.toString()) } }
+        return decode { ApiJson.decodeFromString<CompareResponse>(response.bodyAsText()) }
+    }
+
     // The slash stops "http://api" from also matching "http://api.example.com".
     private fun isApi(url: String) = url.startsWith(baseUrl.trimEnd('/') + "/")
 
@@ -136,7 +143,7 @@ class Api(
             throw e
         } catch (e: Throwable) {
             // Throwable, not Exception: on the web a failed fetch arrives as a JavaScript error.
-            throw ApiError("Can't reach the server at $baseUrl. Check your connection and try again.", unreachable = true)
+            throw ApiError("Can't reach the server. Check your connection and try again.", unreachable = true)
         }
         if (!response.status.isSuccess()) {
             // Only a refused token means the login expired; a 401 without one is a wrong password.
