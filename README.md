@@ -1,3 +1,5 @@
+<img width="1280" height="640" alt="banner" src="https://github.com/user-attachments/assets/f31af9ac-67eb-4a40-8d4a-3745ddfaf915" />
+
 # rent-a-car
 
 [![Build](https://github.com/Rent-a-car-38291/rent-a-car/actions/workflows/build.yml/badge.svg)](https://github.com/Rent-a-car-38291/rent-a-car/actions/workflows/build.yml)
