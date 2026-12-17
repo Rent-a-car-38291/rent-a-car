@@ -8,6 +8,9 @@ enum class Role { ADMIN, MEMBER }
 data class Organization(val id: Int, val name: String)
 
 @Serializable
+data class OrganizationWithRole(val id: Int, val name: String, val role: Role)
+
+@Serializable
 data class Membership(val userId: Int, val organizationId: Int, val role: Role)
 
 /** A member as GET /organizations/{id}/members lists them: the name, not the email, so members don't see each other's address. */
