@@ -2,14 +2,19 @@ package com.example.images
 
 import com.example.cars.Cars
 import com.example.cars.createCars
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.wrapAsExpression
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.nio.file.Files
@@ -21,7 +26,7 @@ private const val FOREIGN_KEY_VIOLATION = "23503"
 
 // Only the url is kept in the database; the file lives in the directory under the same random name.
 // Deleting the car takes its rows along.
-private object Images : Table("images") {
+internal object Images : Table("images") {
     val id = integer("id").autoIncrement()
     val carId = integer("car_id").references(Cars.id, onDelete = ReferenceOption.CASCADE)
     val fileName = text("file_name").uniqueIndex("images_file_name_key")
@@ -31,12 +36,24 @@ private object Images : Table("images") {
 
 private fun ResultRow.toImage() = Image(this[Images.id], this[Images.carId], this[Images.url])
 
+// Also used by the lists that show a car's photo (reservations, trips), so the table exists before they query it.
+internal fun Database.createImages() {
+    createCars() // images reference cars
+    transaction(this) { SchemaUtils.create(Images) }
+}
+
+/**
+ * The url of the first photo (the oldest) of the car in [carId], null when it has none. A subquery to select next to
+ * the other columns, so a list gets every row's photo in its own query instead of one query per row.
+ */
+internal fun firstPhotoUrl(carId: Column<Int>): Expression<String?> =
+    wrapAsExpression(Images.select(Images.url).where { Images.carId eq carId }.orderBy(Images.id).limit(1))
+
 class ImageRepository(dataSource: DataSource, private val directory: Path) {
     private val db = Database.connect(dataSource)
 
     init {
-        db.createCars() // images reference cars
-        transaction(db) { SchemaUtils.create(Images) }
+        db.createImages()
         Files.createDirectories(directory)
     }
 
@@ -58,6 +75,14 @@ class ImageRepository(dataSource: DataSource, private val directory: Path) {
             Files.deleteIfExists(file)
             if (e.sqlState == FOREIGN_KEY_VIOLATION) null else throw e
         }
+    }
+
+    // The first photo of each of these cars in one query, by car id. A car without photos (or an unknown id) is not in the map.
+    fun firstPhotoUrls(carIds: Collection<Int>): Map<Int, String> = transaction(db) {
+        if (carIds.isEmpty()) return@transaction emptyMap()
+        val photo = firstPhotoUrl(Cars.id)
+        Cars.select(Cars.id, photo).where { Cars.id inList carIds }
+            .mapNotNull { row -> row[photo]?.let { row[Cars.id] to it } }.toMap()
     }
 
     fun forCar(carId: Int): List<Image> = transaction(db) { Images.selectAll().where { Images.carId eq carId }.orderBy(Images.id).map { it.toImage() } }
