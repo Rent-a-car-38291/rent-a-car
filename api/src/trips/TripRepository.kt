@@ -4,6 +4,8 @@ import com.example.Paging
 import com.example.accounts.Users
 import com.example.cars.Cars
 import com.example.cars.MAX_MILEAGE
+import com.example.images.createImages
+import com.example.images.firstPhotoUrl
 import com.example.reservations.ReservationStatus
 import com.example.reservations.Reservations
 import com.example.reservations.createReservations
@@ -92,6 +94,7 @@ class TripRepository(dataSource: DataSource) {
 
     init {
         db.createTrips()
+        db.createImages() // the history shows each car's first photo
     }
 
     // Locks the reservation row, so a cancel and a trip of the same reservation wait for each other. True while it is still RESERVED.
@@ -192,14 +195,15 @@ class TripRepository(dataSource: DataSource) {
             .When(Reservations.daypart eq Daypart.EVENING.name, intLiteral(Daypart.EVENING.ordinal))
             .When(Reservations.daypart eq Daypart.AFTERNOON.name, intLiteral(Daypart.AFTERNOON.ordinal))
             .Else(intLiteral(Daypart.MORNING.ordinal))
-        (Trips innerJoin Reservations).selectAll()
+        val photo = firstPhotoUrl(Reservations.carId)
+        (Trips innerJoin Reservations innerJoin Cars).select(Trips.columns + Reservations.columns + Cars.brand + photo)
             .where { historyCondition(userId, carId, filter) }
             .orderBy(Reservations.date to SortOrder.DESC, daypartRank to SortOrder.DESC, Trips.id to SortOrder.DESC)
             .limit(filter.limit).offset(filter.offset.toLong())
             .map {
                 TripHistoryItem(it[Trips.id], it[Trips.reservationId], it[Reservations.carId], it[Reservations.date].toString(),
                     Daypart.valueOf(it[Reservations.daypart]), it[Trips.distanceKm], it[Trips.score],
-                    it[Trips.startedAt]?.toInstant()?.toString(), it[Trips.durationMinutes])
+                    it[Trips.startedAt]?.toInstant()?.toString(), it[Trips.durationMinutes], it[Cars.brand], it[photo])
             }
     }
 

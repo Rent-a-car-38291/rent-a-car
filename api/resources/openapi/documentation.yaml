@@ -350,7 +350,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Reservation"
+                  $ref: "#/components/schemas/ReservationListItem"
         "400":
           description: An unknown status, a limit outside 1-100, a negative offset or a non-numeric value
           content:
@@ -1892,6 +1892,17 @@ components:
         date: { type: string, format: date, example: "2026-10-12" }
         daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
         status: { type: string, enum: [RESERVED, COMPLETED, CANCELLED], description: A new reservation is RESERVED; recording the trip makes it COMPLETED; cancelling makes it CANCELLED }
+    ReservationListItem:
+      description: A reservation with its car's brand and first photo, so a list can show the car without another call
+      allOf:
+        - $ref: "#/components/schemas/Reservation"
+        - $ref: "#/components/schemas/CarSummary"
+    CarSummary:
+      type: object
+      required: [carBrand, carPhotoUrl]
+      properties:
+        carBrand: { type: string, example: Tesla Model 3 }
+        carPhotoUrl: { type: string, nullable: true, example: "/images/3f2b9c1e-6a4d-4c1b-9b7e-2d5f8a1c0e47.jpg", description: "The car's first (oldest) photo, served by GET /images/{name}; null when the car has no photo" }
     TripRequest:
       type: object
       required: [distanceKm, hardAccelerations, hardBrakes]
@@ -1940,18 +1951,20 @@ components:
         pointsAwarded: { type: integer, example: 75, description: Points this trip earned }
         bonusPoints: { type: integer, example: 75, description: The renter's total after this trip }
     TripHistoryItem:
-      type: object
-      required: [id, reservationId, carId, date, daypart, distanceKm, score, startedAt, durationMinutes]
-      properties:
-        id: { type: integer, example: 1 }
-        reservationId: { type: integer, example: 4 }
-        carId: { type: integer, example: 3 }
-        date: { type: string, format: date, example: "2026-10-12" }
-        daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
-        distanceKm: { type: integer, example: 100 }
-        score: { type: integer, minimum: 0, maximum: 100, example: 75 }
-        startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z" }
-        durationMinutes: { type: integer, nullable: true, example: 95 }
+      allOf:
+        - type: object
+          required: [id, reservationId, carId, date, daypart, distanceKm, score, startedAt, durationMinutes]
+          properties:
+            id: { type: integer, example: 1 }
+            reservationId: { type: integer, example: 4 }
+            carId: { type: integer, example: 3 }
+            date: { type: string, format: date, example: "2026-10-12" }
+            daypart: { type: string, enum: [MORNING, AFTERNOON, EVENING] }
+            distanceKm: { type: integer, example: 100 }
+            score: { type: integer, minimum: 0, maximum: 100, example: 75 }
+            startedAt: { type: string, format: date-time, nullable: true, example: "2026-10-12T08:02:11Z" }
+            durationMinutes: { type: integer, nullable: true, example: 95 }
+        - $ref: "#/components/schemas/CarSummary"
     TripDetail:
       type: object
       required: [id, reservationId, carId, date, daypart, distanceKm, score, hardAccelerations, hardBrakes, startedAt, durationMinutes, pointsAwarded, route]
